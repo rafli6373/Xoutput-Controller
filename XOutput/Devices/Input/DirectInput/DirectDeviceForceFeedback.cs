@@ -1,190 +1,259 @@
 ﻿using SharpDX;
 using SharpDX.DirectInput;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Windows;
-using System.Windows.Interop;
 using XOutput.Logging;
 
 namespace XOutput.Devices.Input.DirectInput
 {
     /// <summary>
-    /// Device that controls force feedback for a DirectInput device
+    /// Controls force feedback (vibration) for a DirectInput device with robust fallback for generic USB drivers.
     /// </summary>
     public class DirectDeviceForceFeedback : IDisposable
     {
+        private const int InfiniteDuration = unchecked((int)0xFFFFFFFF);
+        private const int DefaultNominalGain = 10000;
+        private const double StopThreshold = 0.005;
+
         private static readonly ILogger logger = LoggerFactory.GetLogger(typeof(DirectDeviceForceFeedback));
         private readonly Joystick joystick;
+        private readonly object joystickLock;
         private readonly EffectInfo force;
-        private DeviceObjectInstance bigActuator;
-        public DeviceObjectInstance BigActuator 
-        {
-            get => bigActuator;
-            set 
-            {
-                if (bigActuator != value) 
-                {
-                    bigActuator = value;
-                    RefreshAxes();
-                }
-            }
-        }
-        private DeviceObjectInstance smallActuator;
-        public DeviceObjectInstance SmallActuator 
-        {
-            get => smallActuator;
-            set 
-            {
-                if (smallActuator != value) 
-                {
-                    smallActuator = value;
-                    RefreshAxes();
-                }
-            }
-        }
-        private int[] bigAxes;
-        private int[] bigDirections;
-        private int[] smallAxes;
-        private int[] smallDirections;
-        private Effect bigEffect;
-        private Effect smallEffect;
+        private readonly DeviceObjectInstance bigActuator;
+        private readonly DeviceObjectInstance smallActuator;
         private readonly int gain;
         private readonly int samplePeriod;
-        private int axisCount;
-        
-        public DirectDeviceForceFeedback(Joystick joystick, EffectInfo force, DeviceObjectInstance actuator) : this(joystick, force, actuator, null)
+
+        private Effect bigEffect;
+        private Effect smallEffect;
+        private Effect combinedEffect;
+        private bool useCombinedFallback;
+        private double lastBig = -1;
+        private double lastSmall = -1;
+        private bool disposed;
+
+        public DirectDeviceForceFeedback(Joystick joystick, object joystickLock, EffectInfo force, DeviceObjectInstance actuator)
+            : this(joystick, joystickLock, force, actuator, null)
         {
-            
         }
-        
-        public DirectDeviceForceFeedback(Joystick joystick, EffectInfo force, DeviceObjectInstance bigActuator, DeviceObjectInstance smallActuator)
+
+        public DirectDeviceForceFeedback(Joystick joystick, object joystickLock, EffectInfo force, DeviceObjectInstance bigActuator, DeviceObjectInstance smallActuator)
         {
+            this.joystick = joystick;
+            this.joystickLock = joystickLock ?? new object();
+            this.force = force;
             this.bigActuator = bigActuator;
             this.smallActuator = smallActuator;
-            this.force = force;
-            this.joystick = joystick;
-            axisCount = 0;
-            gain = joystick.Properties.ForceFeedbackGain;
-            samplePeriod = joystick.Capabilities.ForceFeedbackSamplePeriod;
-            RefreshAxes();
-        }
 
-        /// <summary>
-        /// Disposes all resources.
-        /// </summary>
-        public void Dispose()
-        {
-            bigEffect?.Dispose();
-            smallEffect?.Dispose();
-        }
-
-        /// <summary>
-        /// Sets the force feedback motor values.
-        /// </summary>
-        /// <param name="big">Big motor value</param>
-        /// <param name="small">Small motor value</param>
-        public void SetForceFeedback(double big, double small)
-        {
-            if (smallActuator != null)
-            {
-                smallEffect = DoForceFeedback(smallEffect, smallAxes, smallDirections, small);
-            }
-            if (bigActuator != null)
-            {
-                bigEffect = DoForceFeedback(bigEffect, bigAxes, bigDirections, big);
-            }
-        }
-
-        private Effect DoForceFeedback(Effect oldEffect, int[] axes, int[] directions, double value)
-        {
-            var effectParams = new EffectParameters
-            {
-                Flags = EffectFlags.Cartesian | EffectFlags.ObjectIds,
-                StartDelay = 0,
-                SamplePeriod = samplePeriod,
-                Duration = int.MaxValue,
-                TriggerButton = -1,
-                TriggerRepeatInterval = int.MaxValue,
-                Gain = gain
-            };
-            effectParams.SetAxes(axes, directions);
-            var cf = new ConstantForce
-            {
-                Magnitude = CalculateMagnitude(value)
-            };
-            effectParams.Parameters = cf;
+            int detectedGain = DefaultNominalGain;
             try
             {
-                var newEffect = new Effect(joystick, force.Guid, effectParams);
-                oldEffect?.Dispose();
-                newEffect.Start();
-                return newEffect;
+                int propGain = joystick.Properties.ForceFeedbackGain;
+                if (propGain > 0)
+                {
+                    detectedGain = propGain;
+                }
             }
             catch (SharpDXException)
             {
-                logger.Warning($"Failed to create and start effect for {ToString()}");
-                return null;
+                detectedGain = DefaultNominalGain;
+            }
+            gain = detectedGain;
+
+            int detectedSamplePeriod = 0;
+            try
+            {
+                detectedSamplePeriod = joystick.Capabilities.ForceFeedbackSamplePeriod;
+            }
+            catch (SharpDXException)
+            {
+                detectedSamplePeriod = 0;
+            }
+            samplePeriod = detectedSamplePeriod;
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+            disposed = true;
+            lock (joystickLock)
+            {
+                DisposeEffect(ref bigEffect);
+                DisposeEffect(ref smallEffect);
+                DisposeEffect(ref combinedEffect);
             }
         }
 
-        private void RefreshAxes()
+        public void SetForceFeedback(double big, double small)
         {
-            bigEffect?.Dispose();
-            smallEffect?.Dispose();
-            bigEffect = null;
-            smallEffect = null;
-            axisCount = 0;
-            if (smallActuator != null)
+            if (disposed || force == null)
             {
-                axisCount++;
+                return;
             }
-            if (bigActuator != null)
+            big = Math.Clamp(big, 0.0, 1.0);
+            small = Math.Clamp(small, 0.0, 1.0);
+
+            lock (joystickLock)
             {
-                axisCount++;
-            }
-            if (axisCount == 0)
-            {
-                bigAxes = null;
-                bigDirections = null;
-                smallAxes = null;
-                smallDirections = null;
-            }
-            else if (axisCount == 1) 
-            {
-                if (smallActuator == null)
+                if (disposed)
                 {
-                    bigAxes = new int[] { (int)bigActuator.ObjectId };
-                    bigDirections = new int[] { 0 };
-                    smallAxes = null;
-                    smallDirections = null;
+                    return;
                 }
-                else
+                if (Math.Abs(big - lastBig) < 0.005 && Math.Abs(small - lastSmall) < 0.005)
                 {
-                    bigAxes = null;
-                    bigDirections = null;
-                    smallAxes = new int[] { (int)smallActuator.ObjectId };
-                    smallDirections = new int[] { 0 };
+                    return;
                 }
-            }
-            else
-            {
-                bigAxes = new int[] { (int)bigActuator.ObjectId, (int)smallActuator.ObjectId };
-                bigDirections = new int[] { 1, 0 };
-                smallAxes = new int[] { (int)smallActuator.ObjectId, (int)bigActuator.ObjectId };
-                smallDirections = new int[] { 1, 0 };
+                lastBig = big;
+                lastSmall = small;
+
+                if (smallActuator == null || useCombinedFallback)
+                {
+                    double combined = Math.Max(big, small);
+                    ApplyCombinedEffect(combined);
+                    return;
+                }
+
+                bool bigOk = ApplySingleMotorEffect(
+                    ref bigEffect,
+                    new[] { (int)bigActuator.ObjectId, (int)smallActuator.ObjectId },
+                    new[] { 1, 0 },
+                    big,
+                    EffectFlags.Cartesian | EffectFlags.ObjectIds);
+
+                bool smallOk = ApplySingleMotorEffect(
+                    ref smallEffect,
+                    new[] { (int)smallActuator.ObjectId, (int)bigActuator.ObjectId },
+                    new[] { 1, 0 },
+                    small,
+                    EffectFlags.Cartesian | EffectFlags.ObjectIds);
+
+                if (!bigOk || !smallOk)
+                {
+                    logger.Info("Switching force feedback to combined single-effect mode for driver compatibility");
+                    useCombinedFallback = true;
+                    DisposeEffect(ref bigEffect);
+                    DisposeEffect(ref smallEffect);
+                    ApplyCombinedEffect(Math.Max(big, small));
+                }
             }
         }
 
-        /// <summary>
-        /// Calculates the magnitude value from 0-1 values.
-        /// </summary>
-        /// <param name="value">ratio</param>
-        /// <returns>magnitude value</returns>
-        private int CalculateMagnitude(double value)
+        private void ApplyCombinedEffect(double intensity)
         {
-            return (int)(gain * value);
+            int[] axes = smallActuator != null
+                ? new[] { (int)bigActuator.ObjectId, (int)smallActuator.ObjectId }
+                : new[] { (int)bigActuator.ObjectId };
+            int[] dirs = smallActuator != null ? new[] { 0, 0 } : new[] { 0 };
+
+            if (ApplySingleMotorEffect(ref combinedEffect, axes, dirs, intensity, EffectFlags.Polar | EffectFlags.ObjectIds))
+            {
+                return;
+            }
+            int[] singleAxis = new[] { (int)bigActuator.ObjectId };
+            int[] singleDir = new[] { 0 };
+            if (ApplySingleMotorEffect(ref combinedEffect, singleAxis, singleDir, intensity, EffectFlags.Cartesian | EffectFlags.ObjectIds))
+            {
+                return;
+            }
+            ApplySingleMotorEffect(ref combinedEffect, new[] { bigActuator.Offset }, singleDir, intensity, EffectFlags.Cartesian | EffectFlags.ObjectOffsets);
+        }
+
+        private bool ApplySingleMotorEffect(ref Effect effect, int[] axes, int[] directions, double value, EffectFlags flags)
+        {
+            if (value <= StopThreshold)
+            {
+                if (effect != null)
+                {
+                    try
+                    {
+                        effect.Stop();
+                    }
+                    catch (SharpDXException)
+                    {
+                    }
+                }
+                return true;
+            }
+
+            var effectParams = CreateParameters(axes, directions, value, flags);
+            try
+            {
+                if (effect == null)
+                {
+                    effect = new Effect(joystick, force.Guid, effectParams);
+                    effect.Start(1, EffectPlayFlags.None);
+                    return true;
+                }
+                effect.SetParameters(effectParams, EffectParameterFlags.TypeSpecificParameters | EffectParameterFlags.Start);
+                return true;
+            }
+            catch (SharpDXException ex) when (ex.ResultCode == ResultCode.InputLost || ex.ResultCode == ResultCode.NotAcquired)
+            {
+                try
+                {
+                    joystick.Acquire();
+                    DisposeEffect(ref effect);
+                    effect = new Effect(joystick, force.Guid, effectParams);
+                    effect.Start(1, EffectPlayFlags.None);
+                    return true;
+                }
+                catch (SharpDXException retryEx)
+                {
+                    logger.Warning($"Force feedback retry failed: {retryEx.Message}");
+                    DisposeEffect(ref effect);
+                    return false;
+                }
+            }
+            catch (SharpDXException ex)
+            {
+                logger.Debug($"Force feedback effect update failed ({flags}): {ex.Message}");
+                DisposeEffect(ref effect);
+                return false;
+            }
+        }
+
+        private EffectParameters CreateParameters(int[] axes, int[] directions, double value, EffectFlags flags)
+        {
+            var effectParams = new EffectParameters
+            {
+                Flags = flags,
+                StartDelay = 0,
+                SamplePeriod = samplePeriod,
+                Duration = InfiniteDuration,
+                TriggerButton = -1,
+                TriggerRepeatInterval = 0,
+                Gain = gain,
+                Parameters = new ConstantForce
+                {
+                    Magnitude = Math.Clamp((int)Math.Round(gain * value), 0, gain),
+                },
+            };
+            effectParams.SetAxes(axes, directions);
+            return effectParams;
+        }
+
+        private static void DisposeEffect(ref Effect effect)
+        {
+            if (effect != null)
+            {
+                try
+                {
+                    effect.Stop();
+                }
+                catch (SharpDXException)
+                {
+                }
+                try
+                {
+                    effect.Dispose();
+                }
+                catch (SharpDXException)
+                {
+                }
+                effect = null;
+            }
         }
     }
 }

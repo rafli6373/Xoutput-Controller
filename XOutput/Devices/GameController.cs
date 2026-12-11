@@ -126,6 +126,7 @@ namespace XOutput.Devices
             }
             if (xOutputInterface.Plugin(controllerCount))
             {
+                SyncForceFeedbackDevice(InputDevices.Instance.GetDevices());
                 thread = new Thread(() => ReadAndReportValues(onStop));
                 running = true;
                 thread.Name = $"Emulated controller {controllerCount} output refresher";
@@ -155,11 +156,12 @@ namespace XOutput.Devices
             {
                 running = false;
                 XInput.InputChanged -= XInputInputChanged;
-                if (ForceFeedbackSupported)
+                if (ForceFeedbackSupported && controller != null)
                 {
                     controller.FeedbackReceived -= ControllerFeedbackReceived;
                     logger.Info($"Force feedback mapping is disconnected on {ToString()}.");
                 }
+                ForceFeedbackDevice?.SetForceFeedback(0, 0);
                 xOutputInterface?.Unplug(controllerCount);
                 logger.Info($"Emulation stopped on {ToString()}.");
                 resetId();
@@ -204,6 +206,34 @@ namespace XOutput.Devices
         private void ControllerFeedbackReceived(object sender, Nefarius.ViGEm.Client.Targets.Xbox360.Xbox360FeedbackReceivedEventArgs e)
         {
             ForceFeedbackDevice?.SetForceFeedback((double)e.LargeMotor / byte.MaxValue, (double)e.SmallMotor / byte.MaxValue);
+        }
+
+        public void SyncForceFeedbackDevice(System.Collections.Generic.IEnumerable<IInputDevice> inputDevices)
+        {
+            var directDevices = inputDevices.OfType<DirectDevice>().ToList();
+            if (!string.IsNullOrEmpty(mapper.ForceFeedbackDevice))
+            {
+                var explicitDevice = directDevices.FirstOrDefault(d => d.UniqueId == mapper.ForceFeedbackDevice);
+                if (explicitDevice != null)
+                {
+                    ForceFeedbackDevice = explicitDevice;
+                    return;
+                }
+            }
+            if (ForceFeedbackDevice == null || !directDevices.Contains(ForceFeedbackDevice))
+            {
+                var mappedFfbDevice = mapper.GetInputs()
+                    .OfType<DirectDevice>()
+                    .FirstOrDefault(d => d.ForceFeedbackCount > 0);
+                if (mappedFfbDevice != null)
+                {
+                    ForceFeedbackDevice = mappedFfbDevice;
+                    if (string.IsNullOrEmpty(mapper.ForceFeedbackDevice))
+                    {
+                        mapper.ForceFeedbackDevice = mappedFfbDevice.UniqueId;
+                    }
+                }
+            }
         }
 
         private void resetId()

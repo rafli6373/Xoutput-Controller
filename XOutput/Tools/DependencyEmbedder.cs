@@ -49,7 +49,7 @@ namespace XOutput.Tools
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName))
             {
                 byte[] assemblyData = new byte[stream.Length];
-                stream.Read(assemblyData, 0, assemblyData.Length);
+                stream.ReadExactly(assemblyData, 0, assemblyData.Length);
                 return Assembly.Load(assemblyData);
             }
         }

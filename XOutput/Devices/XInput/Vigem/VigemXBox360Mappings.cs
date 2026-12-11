@@ -34,7 +34,8 @@ namespace XOutput.Devices.XInput.Vigem
 
         public short GetValue(double value)
         {
-            return (short)((value - 0.5) * 2 * short.MaxValue);
+            double clamped = System.Math.Clamp(value, 0.0, 1.0);
+            return (short)System.Math.Round((clamped - 0.5) * 2 * short.MaxValue);
         }
     }
 
@@ -52,7 +53,8 @@ namespace XOutput.Devices.XInput.Vigem
 
         public byte GetValue(double value)
         {
-            return (byte)(value * byte.MaxValue);
+            double clamped = System.Math.Clamp(value, 0.0, 1.0);
+            return (byte)System.Math.Round(clamped * byte.MaxValue);
         }
     }
 }

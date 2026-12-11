@@ -60,6 +60,22 @@ namespace XOutput.UI.Windows
             viewModel.SetForceFeedback();
         }
 
+        private async void TestVibrationClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn)
+            {
+                btn.IsEnabled = false;
+                try
+                {
+                    await viewModel.TestForceFeedbackPulseAsync();
+                }
+                finally
+                {
+                    btn.IsEnabled = true;
+                }
+            }
+        }
+
         private void TextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             controller.Mapper.Name = ViewModel.Model.Title;

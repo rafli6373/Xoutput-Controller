@@ -99,6 +99,9 @@ namespace XOutput.UI.Windows
 
         public void Dispose()
         {
+            dispatcherTimer.Stop();
+            dispatcherTimer.Tick -= DispatcherTimerTick;
+            device.SetForceFeedback(0, 0);
             Model.InputAxisViews.Clear();
             Model.InputButtonViews.Clear();
             Model.InputDPadViews.Clear();

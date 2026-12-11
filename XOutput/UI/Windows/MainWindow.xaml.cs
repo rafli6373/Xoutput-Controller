@@ -34,7 +34,7 @@ namespace XOutput.UI.Windows
                 ShowInTaskbar = true;
                 logger.Info("Starting XOutput in normal window");
             }
-            new WindowInteropHelper(this).EnsureHandle();
+            App.MainWindowHandle = new WindowInteropHelper(this).EnsureHandle();
             InitializeComponent();
             viewModel.Initialize(Log);
             Dispatcher.Invoke(Initialize);

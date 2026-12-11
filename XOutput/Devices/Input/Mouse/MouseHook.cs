@@ -1,11 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Input;
 
 namespace XOutput.Devices.Input.Mouse
@@ -22,7 +17,7 @@ namespace XOutput.Devices.Input.Mouse
             {
                 if (nCode >= 0)
                 {
-                    var args = MouseHookEventArgs.Create((MouseMessage)wParam, lParam);
+                    var args = MouseHookEventArgs.Create((MouseMessage)wParam.ToInt64(), lParam);
                     if (args != null)
                     {
                         MouseEvent?.Invoke(args);
@@ -30,10 +25,11 @@ namespace XOutput.Devices.Input.Mouse
                 }
                 return NativeMethods.CallNextHookEx(hookPtr, nCode, wParam, lParam);
             };
-            hookPtr = NativeMethods.SetWindowsHookEx(HookType.WH_MOUSE_LL, hook, Marshal.GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]), 0);
+            IntPtr hMod = NativeMethods.GetModuleHandle(null);
+            hookPtr = NativeMethods.SetWindowsHookEx(HookType.WH_MOUSE_LL, hook, hMod, 0);
             if (hookPtr == IntPtr.Zero)
             {
-                throw new Win32Exception("Unable to set MouseHook");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to set MouseHook");
             }
         }
 
@@ -41,10 +37,7 @@ namespace XOutput.Devices.Input.Mouse
         {
             if (hookPtr != IntPtr.Zero)
             {
-                if (!NativeMethods.UnhookWindowsHookEx(hookPtr))
-                {
-                    throw new Win32Exception("Unable to clear MouseHook");
-                }
+                NativeMethods.UnhookWindowsHookEx(hookPtr);
                 hookPtr = IntPtr.Zero;
             }
         }
@@ -63,7 +56,7 @@ namespace XOutput.Devices.Input.Mouse
 
         internal static MouseHookEventArgs Create(MouseMessage wParam, IntPtr lParam)
         {
-            switch(wParam)
+            switch (wParam)
             {
                 case MouseMessage.WM_LBUTTONDOWN:
                     return new MouseHookEventArgs(MouseButton.Left, MouseButtonState.Pressed);
@@ -88,25 +81,28 @@ namespace XOutput.Devices.Input.Mouse
 
         internal static MouseButton GetButton(IntPtr lParam)
         {
-            MSLLHOOKSTRUCT msLLHookStruct = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-            return (msLLHookStruct.mouseData >> 16) == 1 ? MouseButton.XButton1 : MouseButton.XButton2;
+            MSLLHOOKSTRUCT msLLHookStruct = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
+            return ((msLLHookStruct.mouseData >> 16) & 0xFFFF) == 1 ? MouseButton.XButton1 : MouseButton.XButton2;
         }
     }
 
     public delegate void MouseHookEvent(MouseHookEventArgs args);
 
-    internal delegate int HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+    internal delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
 
-    internal class NativeMethods
+    internal static class NativeMethods
     {
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+        public static extern IntPtr GetModuleHandle(string lpModuleName);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         public static extern IntPtr SetWindowsHookEx(HookType hookType, HookProc callback, IntPtr hMod, uint dwThreadId);
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         public static extern bool UnhookWindowsHookEx(IntPtr hhk);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        public static extern int CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        public static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
     }
 
     internal enum HookType
@@ -118,19 +114,10 @@ namespace XOutput.Devices.Input.Mouse
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal class POINT
+    internal struct POINT
     {
         public int x;
         public int y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct MOUSEHOOKSTRUCT
-    {
-        public POINT pt;
-        public int hwnd;
-        public int wHitTestCode;
-        public int dwExtraInfo;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -157,37 +144,7 @@ namespace XOutput.Devices.Input.Mouse
         WM_MBUTTONDBLCLK = 0x0209,
         WM_XBUTTONDOWN = 0x020B,
         WM_XBUTTONUP = 0x020C,
-
         WM_MOUSEWHEEL = 0x020A,
         WM_MOUSEHWHEEL = 0x020E,
-
-        WM_NCMOUSEMOVE = 0x00A0,
-        WM_NCLBUTTONDOWN = 0x00A1,
-        WM_NCLBUTTONUP = 0x00A2,
-        WM_NCLBUTTONDBLCLK = 0x00A3,
-        WM_NCRBUTTONDOWN = 0x00A4,
-        WM_NCRBUTTONUP = 0x00A5,
-        WM_NCRBUTTONDBLCLK = 0x00A6,
-        WM_NCMBUTTONDOWN = 0x00A7,
-        WM_NCMBUTTONUP = 0x00A8,
-        WM_NCMBUTTONDBLCLK = 0x00A9
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    internal struct KBDLLHOOKSTRUCT
-    {
-        public int vkCode;
-        public int scanCode;
-        public int flags;
-        public int time;
-        public int dwExtraInfo;
-    }
-
-    internal enum KeyboardMessage
-    {
-        WM_KEYDOWN = 0x0100,
-        WM_KEYUP = 0x0101,
-        WM_SYSKEYDOWN = 0x0104,
-        WM_SYSKEYUP = 0x0105
     }
 }

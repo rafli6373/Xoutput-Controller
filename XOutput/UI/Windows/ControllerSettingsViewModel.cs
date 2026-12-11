@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using XOutput.Devices;
@@ -23,11 +25,17 @@ namespace XOutput.UI.Windows
             Model.StartWhenConnected = controller.Mapper.StartWhenConnected;
             Model.ForceFeedbacks.Add(new ComboBoxItem { Content = new TextBlock(new Run("")) });
             var devices = InputDevices.Instance.GetDevices().OfType<DirectDevice>().ToArray();
+            var nameCounts = devices.GroupBy(d => d.DisplayName).ToDictionary(g => g.Key, g => g.Count());
+            var seenNames = new Dictionary<string, int>();
             foreach (var device in devices)
             {
+                seenNames.TryGetValue(device.DisplayName, out int idx);
+                idx++;
+                seenNames[device.DisplayName] = idx;
+                string label = nameCounts[device.DisplayName] > 1 ? $"{device.DisplayName} #{idx}" : device.DisplayName;
                 var item = new ComboBoxItem();
                 item.Tag = device;
-                item.Content = new TextBlock(new Run(device.DisplayName));
+                item.Content = new TextBlock(new Run(label));
                 Model.ForceFeedbacks.Add(item);
                 if (!string.IsNullOrEmpty(controller.Mapper.ForceFeedbackDevice) && controller.Mapper.ForceFeedbackDevice == device.UniqueId)
                 {
@@ -53,16 +61,42 @@ namespace XOutput.UI.Windows
 
         public void SetForceFeedback()
         {
-            if (Model.ForceFeedback.Tag != null)
+            if (Model.ForceFeedback?.Tag is IInputDevice device)
             {
-                var device = Model.ForceFeedback.Tag as IInputDevice;
-                controller.Mapper.ForceFeedbackDevice = device?.UniqueId;
+                controller.Mapper.ForceFeedbackDevice = device.UniqueId;
                 controller.ForceFeedbackDevice = device;
             }
             else
             {
                 controller.Mapper.ForceFeedbackDevice = null;
                 controller.ForceFeedbackDevice = null;
+            }
+        }
+
+        public async Task TestForceFeedbackPulseAsync()
+        {
+            var device = controller.ForceFeedbackDevice;
+            if (device == null && Model.ForceFeedback?.Tag is IInputDevice selected)
+            {
+                device = selected;
+            }
+            if (device == null)
+            {
+                return;
+            }
+            bool prevEnabled = device.InputConfiguration.ForceFeedback;
+            device.InputConfiguration.ForceFeedback = true;
+            try
+            {
+                device.SetForceFeedback(1.0, 0.0);
+                await Task.Delay(500);
+                device.SetForceFeedback(0.0, 1.0);
+                await Task.Delay(500);
+            }
+            finally
+            {
+                device.SetForceFeedback(0.0, 0.0);
+                device.InputConfiguration.ForceFeedback = prevEnabled;
             }
         }
 

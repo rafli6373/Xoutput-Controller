@@ -91,7 +91,11 @@ namespace XOutput.UI.Windows
             double maxDiff = 0;
             foreach (var type in e.ChangedValues)
             {
-                double oldValue = referenceValues[type];
+                if (!referenceValues.TryGetValue(type, out double oldValue))
+                {
+                    oldValue = type.Type == InputSourceTypes.AxisX || type.Type == InputSourceTypes.AxisY || type.Type == InputSourceTypes.AxisZ ? 0.5 : 0.0;
+                    referenceValues[type] = oldValue;
+                }
                 double newValue = inputDevice.Get(type);
                 double diff = Math.Abs(newValue - oldValue);
                 if (diff > maxDiff)
@@ -187,6 +191,18 @@ namespace XOutput.UI.Windows
 
         private void CalculateValues()
         {
+            if (xInputType.IsAxis() && InputSourceTypes.Axis.HasFlag(Model.MaxType.Type))
+            {
+                // Keep full 0..100 analog range so resting at 0.50 never traps the stick in a corner
+                if (!Helper.DoubleEquals(0, Model.MinValue) || !Helper.DoubleEquals(100, Model.MaxValue))
+                {
+                    Model.MinValue = 0;
+                    Model.MaxValue = 100;
+                    SetTime(true);
+                }
+                return;
+            }
+
             double current = Model.MaxType.InputDevice.Get(Model.MaxType);
 
             double min = Math.Min(current, Model.MinValue / 100);
@@ -205,8 +221,16 @@ namespace XOutput.UI.Windows
 
         private void CalculateStartValues()
         {
+            if (xInputType.IsAxis() && InputSourceTypes.Axis.HasFlag(Model.MaxType.Type))
+            {
+                Model.MinValue = 0;
+                Model.MaxValue = 100;
+                SetTime(true);
+                return;
+            }
+
             double current = Model.MaxType.InputDevice.Get(Model.MaxType);
-            double reference = referenceValues[Model.MaxType];
+            referenceValues.TryGetValue(Model.MaxType, out double reference);
 
             double min = Math.Min(current, reference);
             Model.MinValue = Math.Round(min * 100);

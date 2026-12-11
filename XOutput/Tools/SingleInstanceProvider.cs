@@ -118,9 +118,17 @@ namespace XOutput.Tools
             len = ioStream.ReadByte() * 256;
             len += ioStream.ReadByte();
             byte[] inBuffer = new byte[len];
-            ioStream.Read(inBuffer, 0, len);
-
-            return streamEncoding.GetString(inBuffer);
+            int read = 0;
+            while (read < len)
+            {
+                int n = ioStream.Read(inBuffer, read, len - read);
+                if (n <= 0)
+                {
+                    break;
+                }
+                read += n;
+            }
+            return streamEncoding.GetString(inBuffer, 0, read);
         }
 
         public int WriteString(string outString)

@@ -71,6 +71,7 @@ namespace XOutput.Devices
         {
             controller.Mapper.Attach(inputDevices);
             controller.XInput.UpdateSources(controller.Mapper.GetInputs());
+            controller.SyncForceFeedbackDevice(inputDevices);
         }
 
         public void Update(IEnumerable<IInputDevice> inputDevices)

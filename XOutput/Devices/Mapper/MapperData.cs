@@ -85,7 +85,7 @@ namespace XOutput.Devices.Mapper
                     readValue = 0.5;
                 }
 
-                if (AntiDeadzone != 0)
+                if (AntiDeadzone != 0 && Math.Abs(readValue - 0.5) > 0.0001)
                 {
                     var sign = readValue < 0.5 ? -1 : 1;
                     readValue = (Math.Abs((readValue - 0.5) * 2) * (1 - AntiDeadzone) + AntiDeadzone) * sign / 2 + 0.5;

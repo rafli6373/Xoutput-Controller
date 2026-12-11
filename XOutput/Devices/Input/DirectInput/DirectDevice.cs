@@ -1,5 +1,4 @@
-﻿using Microsoft.Win32;
-using SharpDX;
+﻿using SharpDX;
 using SharpDX.DirectInput;
 using System;
 using System.Collections.Generic;
@@ -19,45 +18,20 @@ namespace XOutput.Devices.Input.DirectInput
     public sealed class DirectDevice : IInputDevice
     {
         #region Constants
-        /// <summary>
-        /// The delay in milliseconds to sleep between input reads.
-        /// </summary>
         public const int ReadDelayMs = 1;
-
         private static readonly Regex hidRegex = new Regex("(hid)#([^#]+)#([^#]+)");
         #endregion
 
         #region Events
-        /// <summary>
-        /// Triggered periodically to trigger input read from Direct input device.
-        /// <para>Implements <see cref="IDevice.InputChanged"/></para>
-        /// </summary>
         public event DeviceInputChangedHandler InputChanged;
-        /// <summary>
-        /// Triggered when the any read or write fails.
-        /// <para>Implements <see cref="IInputDevice.Disconnected"/></para>
-        /// </summary>
         public event DeviceDisconnectedHandler Disconnected;
         #endregion
 
         #region Properties
-        /// <summary>
-        /// Gets the GUID of the controller.
-        /// </summary>
         public Guid Id => deviceInstance.InstanceGuid;
-        /// <summary>
-        /// <para>Implements <see cref="IInputDevice.UniqueId"/></para>
-        /// </summary>
         public string UniqueId => deviceInstance.InstanceGuid.ToString();
-        /// <summary>
-        /// Gets the product name of the device.
-        /// <para>Implements <see cref="IInputDevice.DisplayName"/></para>
-        /// </summary>
-        public string DisplayName => deviceInstance.ProductName;
-        /// <summary>
-        /// Gets or sets if the device is connected and ready to use.
-        /// <para>Implements <see cref="IInputDevice.Connected"/></para>
-        /// </summary>
+        public string DisplayName => deviceInstance.ProductName?.Trim() ?? deviceInstance.InstanceGuid.ToString();
+
         public bool Connected
         {
             get => connected;
@@ -65,29 +39,18 @@ namespace XOutput.Devices.Input.DirectInput
             {
                 if (value != connected)
                 {
+                    connected = value;
                     if (!connected)
                     {
                         Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs());
                     }
-                    connected = value;
                 }
             }
         }
-        /// <summary>
-        /// <para>Implements <see cref="IDevice.DPads"/></para>
-        /// </summary>
+
         public IEnumerable<DPadDirection> DPads => state.DPads;
-        /// <summary>
-        /// <para>Implements <see cref="IDevice.Sources"/></para>
-        /// </summary>
         public IEnumerable<InputSource> Sources => sources;
-        /// <summary>
-        /// <para>Implements <see cref="IInputDevice.ForceFeedbackCount"/></para>
-        /// </summary>
         public int ForceFeedbackCount => actuators.Count;
-        /// <summary>
-        /// <para>Implements <see cref="IInputDevice.InputConfiguration"/></para>
-        /// </summary>
         public InputConfig InputConfiguration => inputConfig;
 
         public string HardwareID
@@ -111,93 +74,166 @@ namespace XOutput.Devices.Input.DirectInput
         private readonly EffectInfo force;
         private readonly List<DirectDeviceForceFeedback> actuators = new List<DirectDeviceForceFeedback>();
         private readonly InputConfig inputConfig;
+        private readonly object joystickLock = new object();
         private bool connected = false;
         private readonly Thread inputRefresher;
         private bool disposed = false;
-        private DeviceInputChangedEventArgs deviceInputChangedEventArgs;
+        private readonly DeviceInputChangedEventArgs deviceInputChangedEventArgs;
 
-        /// <summary>
-        /// Creates a new DirectDevice instance.
-        /// </summary>
-        /// <param name="deviceInstance">SharpDX instanse</param>
-        /// <param name="joystick">SharpDX joystick</param>
         public DirectDevice(DeviceInstance deviceInstance, Joystick joystick)
         {
             this.deviceInstance = deviceInstance;
             this.joystick = joystick;
-            var buttonObjectInstances = joystick.GetObjects(DeviceObjectTypeFlags.Button).Where(b => b.Usage > 0).OrderBy(b => b.ObjectId.InstanceNumber).Take(128).ToArray();
-            var buttons = buttonObjectInstances.Select((b, i) => new DirectInputSource(this, "Button " + b.Usage, InputSourceTypes.Button, b.Offset, state => state.Buttons[i] ? 1 : 0)).ToArray();
-            var axes = GetAxes().OrderBy(a => a.Usage).Take(24).Select(GetAxisSource);
-            var sliders = GetSliders().OrderBy(a => a.Usage).Select(GetSliderSource);
-            IEnumerable<DirectInputSource> dpads = new DirectInputSource[0];
+            var buttonObjectInstances = joystick.GetObjects(DeviceObjectTypeFlags.Button)
+                .Where(b => b.Usage > 0)
+                .OrderBy(b => b.ObjectId.InstanceNumber)
+                .Take(128)
+                .ToArray();
+            var buttons = buttonObjectInstances.Select((b, i) => new DirectInputSource(
+                this,
+                "Button " + b.Usage,
+                InputSourceTypes.Button,
+                b.Offset,
+                s => i < s.Buttons.Length && s.Buttons[i] ? 1.0 : 0.0)).ToArray();
+
+            var axes = GetAxes().OrderBy(a => a.Usage).Take(24).Select(GetAxisSource).ToArray();
+            var sliders = GetSliders().OrderBy(a => a.Usage).Select(GetSliderSource).ToArray();
+
+            IEnumerable<DirectInputSource> dpads = Array.Empty<DirectInputSource>();
             if (joystick.Capabilities.PovCount > 0)
             {
                 dpads = Enumerable.Range(0, joystick.Capabilities.PovCount)
-                    .SelectMany(i => new DirectInputSource[] {
-                        new DirectInputSource(this, "DPad" + (i + 1) + " Up", InputSourceTypes.Dpad, 1000 + i * 4, state => GetDPadValue(i).HasFlag(DPadDirection.Up) ? 1 : 0),
-                        new DirectInputSource(this, "DPad" + (i + 1) + " Down", InputSourceTypes.Dpad, 1001 + i * 4, state => GetDPadValue(i).HasFlag(DPadDirection.Down) ? 1 : 0),
-                        new DirectInputSource(this, "DPad" + (i + 1) + " Left", InputSourceTypes.Dpad, 1002 + i * 4, state => GetDPadValue(i).HasFlag(DPadDirection.Left) ? 1 : 0),
-                        new DirectInputSource(this, "DPad" + (i + 1) + " Right", InputSourceTypes.Dpad, 1003 + i * 4, state => GetDPadValue(i).HasFlag(DPadDirection.Right) ? 1 : 0),
+                    .SelectMany(i => new DirectInputSource[]
+                    {
+                        new DirectInputSource(this, "DPad" + (i + 1) + " Up", InputSourceTypes.Dpad, 1000 + i * 4, s => GetDPadDirection(s, i).HasFlag(DPadDirection.Up) ? 1.0 : 0.0),
+                        new DirectInputSource(this, "DPad" + (i + 1) + " Down", InputSourceTypes.Dpad, 1001 + i * 4, s => GetDPadDirection(s, i).HasFlag(DPadDirection.Down) ? 1.0 : 0.0),
+                        new DirectInputSource(this, "DPad" + (i + 1) + " Left", InputSourceTypes.Dpad, 1002 + i * 4, s => GetDPadDirection(s, i).HasFlag(DPadDirection.Left) ? 1.0 : 0.0),
+                        new DirectInputSource(this, "DPad" + (i + 1) + " Right", InputSourceTypes.Dpad, 1003 + i * 4, s => GetDPadDirection(s, i).HasFlag(DPadDirection.Right) ? 1.0 : 0.0),
                     });
             }
             sources = buttons.Concat(axes).Concat(sliders).Concat(dpads).ToArray();
 
             joystick.Properties.AxisMode = DeviceAxisMode.Absolute;
+            IntPtr hwnd = ResolveWindowHandle();
+            bool exclusiveSet = false;
+            if (hwnd != IntPtr.Zero)
+            {
+                try
+                {
+                    joystick.SetCooperativeLevel(hwnd, CooperativeLevel.Background | CooperativeLevel.Exclusive);
+                    exclusiveSet = true;
+                }
+                catch (Exception ex)
+                {
+                    logger.Warning($"Failed to set cooperative level to exclusive for {ToString()}: {ex.Message}");
+                }
+                if (!exclusiveSet)
+                {
+                    try
+                    {
+                        joystick.SetCooperativeLevel(hwnd, CooperativeLevel.Background | CooperativeLevel.NonExclusive);
+                    }
+                    catch (Exception fallbackEx)
+                    {
+                        logger.Warning($"Failed to set non-exclusive cooperative level for {ToString()}: {fallbackEx.Message}");
+                    }
+                }
+            }
+
             try
             {
-                joystick.SetCooperativeLevel(new WindowInteropHelper(Application.Current.MainWindow).Handle, CooperativeLevel.Background | CooperativeLevel.Exclusive);
+                joystick.Properties.AutoCenter = false;
             }
-            catch(Exception)
+            catch (SharpDXException)
             {
-                logger.Warning($"Failed to set cooperative level to exclusive for {ToString()}");
+                // Some drivers do not support AutoCenter property
             }
-            joystick.Acquire();
+
+            try
+            {
+                joystick.Acquire();
+            }
+            catch (SharpDXException ex)
+            {
+                logger.Warning($"Initial Acquire failed for {ToString()}: {ex.Message}");
+            }
+
             if (deviceInstance.ForceFeedbackDriverGuid != Guid.Empty)
             {
-                var constantForce = joystick.GetEffects().FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
-                if (constantForce == null)
+                try
                 {
-                    force = joystick.GetEffects().FirstOrDefault();
-                }
-                else
-                {
-                    force = constantForce;
-                }
-                var actuatorAxes = joystick.GetObjects().Where(doi => doi.ObjectId.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator)).ToArray();
-                for (int i = 0; i < actuatorAxes.Length; i++)
-                {
-                    if (i + 1 < actuatorAxes.Length)
+                    var effects = joystick.GetEffects();
+                    var constantForce = effects.FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
+                    force = constantForce ?? effects.FirstOrDefault();
+                    if (force != null)
                     {
-                        actuators.Add(new DirectDeviceForceFeedback(joystick, force, actuatorAxes[i], actuatorAxes[i + 1]));
-                        i++;
+                        var actuatorAxes = joystick.GetObjects()
+                            .Where(doi => doi.ObjectId.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator))
+                            .OrderBy(doi => doi.ObjectId.InstanceNumber)
+                            .Take(2)
+                            .ToArray();
+                        if (actuatorAxes.Length == 0)
+                        {
+                            // Fallback for generic USB vibration drivers that do not flag ForceFeedbackActuator on axes
+                            actuatorAxes = joystick.GetObjects(DeviceObjectTypeFlags.Axis)
+                                .OrderBy(doi => doi.ObjectId.InstanceNumber)
+                                .Take(2)
+                                .ToArray();
+                        }
+                        if (actuatorAxes.Length >= 2)
+                        {
+                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, force, actuatorAxes[0], actuatorAxes[1]));
+                        }
+                        else if (actuatorAxes.Length == 1)
+                        {
+                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, force, actuatorAxes[0]));
+                        }
+                        logger.Info($"Force feedback initialized for {DisplayName} ({actuators.Count} actuator group(s), exclusive={exclusiveSet})");
                     }
-                    else
-                    {
-                        actuators.Add(new DirectDeviceForceFeedback(joystick, force, actuatorAxes[i]));
-                    }
+                }
+                catch (Exception ffbEx)
+                {
+                    logger.Warning($"Failed to initialize force feedback for {DisplayName}: {ffbEx.Message}");
                 }
             }
+
             try
             {
                 logger.Info(joystick.Properties.InstanceName + " " + ToString());
-                logger.Info(PrettyPrint.ToString(joystick));
-                logger.Info(PrettyPrint.ToString(joystick.GetObjects()));
-            } catch { }
-            foreach (var obj in joystick.GetObjects())
-            {
-                logger.Info("  " + obj.Name + " " + obj.ObjectId + " offset: " + obj.Offset + " objecttype: " + obj.ObjectType.ToString() + " " + obj.Usage);
+                foreach (var obj in joystick.GetObjects())
+                {
+                    logger.Info("  " + obj.Name + " " + obj.ObjectId + " offset: " + obj.Offset + " objecttype: " + obj.ObjectType.ToString() + " usage: " + obj.Usage);
+                }
             }
+            catch
+            {
+            }
+
             state = new DeviceState(sources, joystick.Capabilities.PovCount);
             deviceInputChangedEventArgs = new DeviceInputChangedEventArgs(this);
             inputConfig = new InputConfig(ForceFeedbackCount);
             inputRefresher = new Thread(InputRefresher)
             {
-                Name = ToString() + " input reader"
+                Name = ToString() + " input reader",
+                IsBackground = true
             };
             inputRefresher.SetApartmentState(ApartmentState.STA);
-            inputRefresher.IsBackground = true;
-            Connected = true;
+            connected = true;
             inputRefresher.Start();
+        }
+
+        private static IntPtr ResolveWindowHandle()
+        {
+            if (App.MainWindowHandle != IntPtr.Zero)
+            {
+                return App.MainWindowHandle;
+            }
+            var mainWindow = Application.Current?.MainWindow;
+            if (mainWindow != null)
+            {
+                return new WindowInteropHelper(mainWindow).EnsureHandle();
+            }
+            return IntPtr.Zero;
         }
 
         ~DirectDevice()
@@ -205,28 +241,32 @@ namespace XOutput.Devices.Input.DirectInput
             Dispose();
         }
 
-        /// <summary>
-        /// Disposes all resources.
-        /// </summary>
         public void Dispose()
         {
             if (!disposed)
             {
                 disposed = true;
+                connected = false;
                 inputRefresher?.Interrupt();
-                foreach (var actuator in actuators)
+                lock (joystickLock)
                 {
-                    actuator.Dispose();
+                    foreach (var actuator in actuators)
+                    {
+                        actuator.Dispose();
+                    }
+                    actuators.Clear();
+                    try
+                    {
+                        joystick.Unacquire();
+                    }
+                    catch (SharpDXException)
+                    {
+                    }
+                    joystick.Dispose();
                 }
-                joystick.Dispose();
             }
         }
 
-        /// <summary>
-        /// Display name followed by the deviceID.
-        /// <para>Overrides <see cref="object.ToString()"/></para>
-        /// </summary>
-        /// <returns>Friendly name</returns>
         public override string ToString()
         {
             return UniqueId;
@@ -236,7 +276,7 @@ namespace XOutput.Devices.Input.DirectInput
         {
             try
             {
-                while (Connected)
+                while (Connected && !disposed)
                 {
                     Connected = RefreshInput();
                     Thread.Sleep(ReadDelayMs);
@@ -244,30 +284,17 @@ namespace XOutput.Devices.Input.DirectInput
             }
             catch (ThreadInterruptedException)
             {
-                // Thread has been interrupted
             }
         }
 
-        /// <summary>
-        /// Gets the current state of the inputTpye.
-        /// <para>Implements <see cref="IDevice.Get(InputSource)"/></para>
-        /// </summary>
-        /// <param name="source">Type of input</param>
-        /// <returns>Value</returns>
         public double Get(InputSource source)
         {
             return source.Value;
         }
 
-        /// <summary>
-        /// Sets the force feedback motor values.
-        /// <para>Implements <see cref="IInputDevice.SetForceFeedback(double, double)"/></para>
-        /// </summary>
-        /// <param name="big">Big motor value</param>
-        /// <param name="small">Small motor value</param>
         public void SetForceFeedback(double big, double small)
         {
-            if (ForceFeedbackCount == 0)
+            if (ForceFeedbackCount == 0 || disposed)
             {
                 return;
             }
@@ -276,61 +303,82 @@ namespace XOutput.Devices.Input.DirectInput
                 big = 0;
                 small = 0;
             }
+            big = Math.Clamp(big, 0.0, 1.0);
+            small = Math.Clamp(small, 0.0, 1.0);
             foreach (var actuator in actuators)
             {
                 actuator.SetForceFeedback(big, small);
             }
         }
 
-        /// <summary>
-        /// Refreshes the current state. Triggers <see cref="InputChanged"/> event.
-        /// </summary>
-        /// <returns>if the input was available</returns>
         public bool RefreshInput(bool force = false)
         {
             state.ResetChanges();
-            if (!disposed)
+            if (disposed)
             {
+                return false;
+            }
+
+            JoystickState currentState;
+            lock (joystickLock)
+            {
+                if (disposed)
+                {
+                    return false;
+                }
                 try
                 {
                     joystick.Poll();
-                    for (int i = 0; i < state.DPads.Count(); i++)
+                    currentState = joystick.GetCurrentState();
+                }
+                catch (SharpDXException ex) when (ex.ResultCode == ResultCode.InputLost || ex.ResultCode == ResultCode.NotAcquired)
+                {
+                    try
                     {
-                        state.SetDPad(i, GetDPadValue(i));
+                        joystick.Acquire();
+                        joystick.Poll();
+                        currentState = joystick.GetCurrentState();
                     }
-                    foreach (var source in sources)
+                    catch (SharpDXException)
                     {
-                        if (source.Refresh(GetCurrentState()))
-                        {
-                            state.MarkChanged(source);
-                        }
+                        return true;
                     }
-                    var changes = state.GetChanges(force);
-                    var dpadChanges = state.GetChangedDpads(force);
-                    if (changes.Any() || dpadChanges.Any())
-                    {
-                        deviceInputChangedEventArgs.Refresh(changes, dpadChanges);
-                        InputChanged?.Invoke(this, deviceInputChangedEventArgs);
-                    }
+                }
+                catch (SharpDXException ex) when (ex.ResultCode == ResultCode.OtherApplicationHasPriority)
+                {
                     return true;
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
-                    logger.Warning($"Poll failed for {ToString()}");
+                    logger.Warning($"Poll failed for {ToString()}: {ex.Message}");
                     return false;
                 }
             }
-            return false;
+
+            int povCount = state.DPads.Count();
+            for (int i = 0; i < povCount; i++)
+            {
+                state.SetDPad(i, GetDPadDirection(currentState, i));
+            }
+            for (int i = 0; i < sources.Length; i++)
+            {
+                if (sources[i].Refresh(currentState))
+                {
+                    state.MarkChanged(sources[i]);
+                }
+            }
+            var changes = state.GetChanges(force);
+            var dpadChanges = state.GetChangedDpads(force);
+            if (changes.Any() || dpadChanges.Any())
+            {
+                deviceInputChangedEventArgs.Refresh(changes, dpadChanges);
+                InputChanged?.Invoke(this, deviceInputChangedEventArgs);
+            }
+            return true;
         }
 
-        /// <summary>
-        /// Gets the current value of an axis.
-        /// </summary>
-        /// <param name="axis">Axis index</param>
-        /// <returns>Value</returns>
-        private int GetAxisValue(int instanceNumber)
+        private static int GetAxisValueFromState(JoystickState currentState, int instanceNumber)
         {
-            var currentState = GetCurrentState();
             if (instanceNumber < 0)
             {
                 throw new ArgumentException(nameof(instanceNumber));
@@ -348,7 +396,7 @@ namespace XOutput.Devices.Input.DirectInput
                 case 4:
                     return ushort.MaxValue - currentState.RotationY;
                 case 5:
-                    return currentState.RotationZ;
+                    return ushort.MaxValue - currentState.RotationZ;
                 case 6:
                     return currentState.AccelerationX;
                 case 7:
@@ -390,52 +438,37 @@ namespace XOutput.Devices.Input.DirectInput
             }
         }
 
-        /// <summary>
-        /// Gets the current value of a slider.
-        /// </summary>
-        /// <param name="slider">Slider index</param>
-        /// <returns>Value</returns>
-        private int GetSliderValue(int slider)
+        private static DPadDirection GetDPadDirection(JoystickState currentState, int dpad)
         {
-            var currentState = GetCurrentState();
-            if (slider < 1)
+            if (dpad < 0 || dpad >= currentState.PointOfViewControllers.Length)
             {
-                throw new ArgumentException(nameof(slider));
+                return DPadDirection.None;
             }
-            return currentState.Sliders[slider - 1];
+            int pov = currentState.PointOfViewControllers[dpad];
+            if (pov < 0 || pov >= 36000)
+            {
+                return DPadDirection.None;
+            }
+            int sector = ((pov + 2250) / 4500) % 8;
+            return sector switch
+            {
+                0 => DPadDirection.Up,
+                1 => DPadDirection.Up | DPadDirection.Right,
+                2 => DPadDirection.Right,
+                3 => DPadDirection.Down | DPadDirection.Right,
+                4 => DPadDirection.Down,
+                5 => DPadDirection.Down | DPadDirection.Left,
+                6 => DPadDirection.Left,
+                7 => DPadDirection.Up | DPadDirection.Left,
+                _ => DPadDirection.None,
+            };
         }
 
-        /// <summary>
-        /// Gets the current value of a DPad.
-        /// </summary>
-        /// <param name="dpad">DPad index</param>
-        /// <returns>Value</returns>
-        private DPadDirection GetDPadValue(int dpad)
-        {
-            JoystickState currentState = GetCurrentState();
-            switch (currentState.PointOfViewControllers[dpad])
-            {
-                case -1: return DPadDirection.None;
-                case 0: return DPadDirection.Up;
-                case 4500: return DPadDirection.Up | DPadDirection.Right;
-                case 9000: return DPadDirection.Right;
-                case 13500: return DPadDirection.Down | DPadDirection.Right;
-                case 18000: return DPadDirection.Down;
-                case 22500: return DPadDirection.Down | DPadDirection.Left;
-                case 27000: return DPadDirection.Left;
-                case 31500: return DPadDirection.Up | DPadDirection.Left;
-                default:
-                    throw new ArgumentException(nameof(dpad));
-            }
-        }
-
-        /// <summary>
-        /// Gets and initializes available axes for the device.
-        /// </summary>
-        /// <returns><see cref="DirectInputTypes"/> of the axes</returns>
         private DeviceObjectInstance[] GetAxes()
         {
-            var axes = joystick.GetObjects(DeviceObjectTypeFlags.AbsoluteAxis).Where(o => o.ObjectType != ObjectGuid.Slider).ToArray();
+            var axes = joystick.GetObjects(DeviceObjectTypeFlags.AbsoluteAxis)
+                .Where(o => o.ObjectType != ObjectGuid.Slider)
+                .ToArray();
             foreach (var axis in axes)
             {
                 var properties = joystick.GetObjectPropertiesById(axis.ObjectId);
@@ -453,64 +486,65 @@ namespace XOutput.Devices.Input.DirectInput
             return axes;
         }
 
-        /// <summary>
-        /// Gets available sliders for the device.
-        /// </summary>
-        /// <returns><see cref="DirectInputTypes"/> of the axes</returns>
         private DeviceObjectInstance[] GetSliders()
         {
             return joystick.GetObjects().Where(o => o.ObjectType == ObjectGuid.Slider).ToArray();
         }
 
-        /// <summary>
-        /// Reads the current state of the device.
-        /// </summary>
-        /// <returns>state</returns>
-        private JoystickState GetCurrentState()
-        {
-            try
-            {
-                return joystick.GetCurrentState();
-            }
-            catch (Exception)
-            {
-                Connected = false;
-                throw;
-            }
-        }
-
         private DirectInputSource GetAxisSource(DeviceObjectInstance instance)
         {
             InputSourceTypes type = InputSourceTypes.AxisX;
-            if (instance.ObjectType == ObjectGuid.XAxis || instance.ObjectType == ObjectGuid.RxAxis)
+            Func<JoystickState, int> reader;
+
+            if (instance.ObjectType == ObjectGuid.XAxis)
             {
                 type = InputSourceTypes.AxisX;
+                reader = s => s.X;
             }
-            else if (instance.ObjectType == ObjectGuid.YAxis || instance.ObjectType == ObjectGuid.RyAxis)
+            else if (instance.ObjectType == ObjectGuid.YAxis)
             {
                 type = InputSourceTypes.AxisY;
+                reader = s => ushort.MaxValue - s.Y;
             }
-            else if (instance.ObjectType == ObjectGuid.ZAxis || instance.ObjectType == ObjectGuid.RzAxis)
+            else if (instance.ObjectType == ObjectGuid.ZAxis)
             {
                 type = InputSourceTypes.AxisZ;
+                reader = s => s.Z;
             }
-            int axisCount;
-            if (instance.Usage >= 48)
+            else if (instance.ObjectType == ObjectGuid.RxAxis)
             {
-                axisCount = instance.Usage - 48;
+                type = InputSourceTypes.AxisX;
+                reader = s => s.RotationX;
+            }
+            else if (instance.ObjectType == ObjectGuid.RyAxis)
+            {
+                type = InputSourceTypes.AxisY;
+                reader = s => ushort.MaxValue - s.RotationY;
+            }
+            else if (instance.ObjectType == ObjectGuid.RzAxis)
+            {
+                type = InputSourceTypes.AxisZ;
+                reader = s => ushort.MaxValue - s.RotationZ;
             }
             else
             {
-                axisCount = instance.ObjectId.InstanceNumber;
+                int axisCount = instance.Usage >= 48 ? instance.Usage - 48 : instance.ObjectId.InstanceNumber;
+                reader = s => GetAxisValueFromState(s, axisCount);
             }
+
             string name = instance.Name;
-            return new DirectInputSource(this, name, type, instance.Offset, state => (GetAxisValue(axisCount)) / (double)ushort.MaxValue);
+            return new DirectInputSource(this, name, type, instance.Offset, s => Math.Clamp(reader(s) / (double)ushort.MaxValue, 0.0, 1.0));
         }
 
         private DirectInputSource GetSliderSource(DeviceObjectInstance instance, int i)
         {
             string name = instance.Name;
-            return new DirectInputSource(this, name, InputSourceTypes.Slider, instance.Offset, state => (GetSliderValue(i + 1)) / (double)ushort.MaxValue);
+            return new DirectInputSource(
+                this,
+                name,
+                InputSourceTypes.Slider,
+                instance.Offset,
+                s => i < s.Sliders.Length ? Math.Clamp(s.Sliders[i] / (double)ushort.MaxValue, 0.0, 1.0) : 0.0);
         }
     }
 }

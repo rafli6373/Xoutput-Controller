@@ -19,3 +19,7 @@ TestResults
 
 # node modules
 Web/node_modules
+
+# Release output
+release/
+dist/

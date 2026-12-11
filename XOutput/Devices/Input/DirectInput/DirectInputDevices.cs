@@ -11,10 +11,12 @@ namespace XOutput.Devices.Input.DirectInput
     /// </summary>
     public sealed class DirectInputDevices : IDisposable
     {
-        /// <summary>
-        /// Id of the emulated SCP device
-        /// </summary>
-        private const string EmulatedSCPID = "028e045e-0000-0000-0000-504944564944";
+        private static readonly HashSet<string> EmulatedProductGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "028e045e-0000-0000-0000-504944564944", // ViGEm / SCP Xbox 360
+            "05c4054c-0000-0000-0000-504944564944", // ViGEm DS4 v1
+            "09cc054c-0000-0000-0000-504944564944", // ViGEm DS4 v2
+        };
 
         private readonly SharpDX.DirectInput.DirectInput directInput = new SharpDX.DirectInput.DirectInput();
         private static readonly ILogger logger = LoggerFactory.GetLogger(typeof(DirectDevice));
@@ -59,7 +61,7 @@ namespace XOutput.Devices.Input.DirectInput
             try
             {
                 var joystick = new Joystick(directInput, deviceInstance.InstanceGuid);
-                if (joystick.Information.ProductGuid.ToString() == EmulatedSCPID || (joystick.Capabilities.AxeCount < 1 && joystick.Capabilities.ButtonCount < 1))
+                if (EmulatedProductGuids.Contains(joystick.Information.ProductGuid.ToString()) || (joystick.Capabilities.AxeCount < 1 && joystick.Capabilities.ButtonCount < 1))
                 {
                     joystick.Dispose();
                     return null;

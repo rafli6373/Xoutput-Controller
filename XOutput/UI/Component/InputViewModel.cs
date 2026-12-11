@@ -44,9 +44,22 @@ namespace XOutput.UI.Component
 
         private void InputDevice_InputChanged(object sender, DeviceInputChangedEventArgs e)
         {
-            Model.Background = Brushes.LightGreen;
-            timer.Stop();
-            timer.Start();
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                Model.Background = Brushes.LightGreen;
+                timer.Stop();
+                timer.Start();
+            }
+            else
+            {
+                dispatcher.BeginInvoke(new Action(() =>
+                {
+                    Model.Background = Brushes.LightGreen;
+                    timer.Stop();
+                    timer.Start();
+                }));
+            }
         }
     }
 }
