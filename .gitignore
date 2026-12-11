@@ -6,6 +6,8 @@
 # Output
 */bin
 */obj
+dist/
+release/
 @xoutput/*/dist
 @xoutput/*/lib
 @xoutput/webapp/webapp
