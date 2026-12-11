@@ -5,19 +5,18 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:tb="http://www.hardcodet.net/taskbar"
         xmlns:local="clr-namespace:XOutput.App.UI"
-        xmlns:converter="clr-namespace:XOutput.App.UI.Converter"
-        Title="XOutput Desktop Host"
-        Width="1040"
-        Height="680"
-        MinWidth="760"
-        MinHeight="480"
+        Title="XOutput"
+        Width="1160"
+        Height="740"
+        MinWidth="860"
+        MinHeight="520"
         Background="{StaticResource BgBrush}"
         Foreground="{StaticResource TextBrush}"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance local:MainWindowModel, IsDesignTimeCreatable=False}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="270" MinWidth="220" MaxWidth="420" />
+            <ColumnDefinition Width="260" MinWidth="210" MaxWidth="380" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
@@ -25,7 +24,7 @@
         <tb:TaskbarIcon Visibility="Visible" ToolTipText="XOutput" IconSource="/Resources/icon.ico" MenuActivation="RightClick" PopupActivation="LeftClick" Name="TaskbarIcon">
             <tb:TaskbarIcon.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Open Web Dashboard" Click="OpenClick" />
+                    <MenuItem Header="Show Window" Click="ShowWindowClick" />
                     <MenuItem Header="Exit" Click="ExitClick" Name="ExitButton" />
                 </ContextMenu>
             </tb:TaskbarIcon.ContextMenu>
@@ -36,20 +35,14 @@
                 <Border DockPanel.Dock="Top" Padding="16,16,16,12" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
                     <StackPanel>
                         <TextBlock Text="XOUTPUT" FontFamily="Bahnschrift, Segoe UI" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
-                        <TextBlock Text="Local Hardware Input Host" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
+                        <TextBlock Text="Standalone Controller Utility" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
                     </StackPanel>
                 </Border>
 
                 <TreeView SelectedItemChanged="TreeView_SelectedItemChanged">
-                    <TreeViewItem Header="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.General'}" Name="GeneralTreeViewItem" />
-                    <TreeViewItem Name="WindowsApiKeyboardTreeViewItem">
+                    <TreeViewItem Name="XInputTreeViewItem" IsSelected="True">
                         <TreeViewItem.Header>
-                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiKeyboard'}" />
-                        </TreeViewItem.Header>
-                    </TreeViewItem>
-                    <TreeViewItem Name="WindowsApiMouseTreeViewItem">
-                        <TreeViewItem.Header>
-                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiMouse'}" />
+                            <TextBlock Text="Controllers (Xbox / DS4)" FontWeight="SemiBold" />
                         </TreeViewItem.Header>
                     </TreeViewItem>
                     <TreeViewItem Name="DirectInputTreeViewItem" ItemsSource="{Binding Model.DirectInputs}">
@@ -76,18 +69,17 @@
                             </DataTemplate>
                         </TreeViewItem.ItemTemplate>
                     </TreeViewItem>
-                    <TreeViewItem Name="XInputTreeViewItem" ItemsSource="{Binding Model.XInputs}">
+                    <TreeViewItem Name="WindowsApiKeyboardTreeViewItem">
                         <TreeViewItem.Header>
-                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.XInput'}" />
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiKeyboard'}" />
                         </TreeViewItem.Header>
-                        <TreeViewItem.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Foreground="{StaticResource TextBrush}">
-                                    <Run Text="{Binding DisplayName, Mode=OneWay}" />
-                                </TextBlock>
-                            </DataTemplate>
-                        </TreeViewItem.ItemTemplate>
                     </TreeViewItem>
+                    <TreeViewItem Name="WindowsApiMouseTreeViewItem">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiMouse'}" />
+                        </TreeViewItem.Header>
+                    </TreeViewItem>
+                    <TreeViewItem Header="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.General'}" Name="GeneralTreeViewItem" />
                 </TreeView>
             </DockPanel>
         </Border>

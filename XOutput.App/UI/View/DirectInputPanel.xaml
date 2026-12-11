@@ -9,7 +9,7 @@
     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
         <TextBlock Text="04 / DIRECTINPUT PROVIDER" Style="{StaticResource PageKickerStyle}" />
         <TextBlock Text="DirectInput Controllers" Style="{StaticResource PageTitleStyle}" />
-        <TextBlock Text="Reads legacy USB gamepads, racing wheels, and flight sticks via DirectInput (including normalized RX/RY/Z/Rz axes and force feedback)."
+        <TextBlock Text="Reads DirectInput controllers, wheels, and force feedback motors."
                    Style="{StaticResource MutedTextStyle}" Margin="0,0,0,16" />
 
         <Border Style="{StaticResource PanelBorderStyle}">

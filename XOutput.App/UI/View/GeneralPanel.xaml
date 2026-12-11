@@ -8,9 +8,9 @@
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:GeneralPanelViewModel, IsDesignTimeCreatable=False}">
     <StackPanel MaxWidth="680" HorizontalAlignment="Left">
-        <TextBlock Text="01 / GENERAL &amp; SERVER BRIDGE" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="06 / GENERAL &amp; OPTIONAL WEB BRIDGE" Style="{StaticResource PageKickerStyle}" />
         <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.Title'}" Style="{StaticResource PageTitleStyle}" />
-        <TextBlock Text="Connect this local input host to XOutput.Server so your DirectInput, RawInput, keyboard, and mouse devices appear in the Web Dashboard."
+        <TextBlock Text="XOutput works standalone on this PC without a server. Only use the Server Bridge below if you want to stream inputs to a remote XOutput.Server."
                    Style="{StaticResource MutedTextStyle}" Margin="0,0,0,16" />
 
         <Border Style="{StaticResource PanelBorderStyle}">

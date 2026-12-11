@@ -36,8 +36,8 @@ namespace XOutput.App.UI.View
             }
             Model.SelectedLanguage = TranslationModel.Instance.Language;
             var appConfig = GetAppConfig();
-            Model.AutoConnect = appConfig.AutoConnect;
-            Model.ServerUrl = appConfig.ServerUrl;
+            Model.AutoConnect = string.IsNullOrWhiteSpace(appConfig.ServerUrl) ? true : appConfig.AutoConnect;
+            Model.ServerUrl = string.IsNullOrWhiteSpace(appConfig.ServerUrl) ? AppConfig.DefaultServerUrl : appConfig.ServerUrl;
             Model.IsBridgeConnected = serverInputBridge.IsConnected;
             Model.PropertyChanged += Model_PropertyChanged;
         }

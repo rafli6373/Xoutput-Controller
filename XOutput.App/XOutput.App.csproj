@@ -19,6 +19,8 @@
     <ProjectReference Include="..\XOutput.Core\XOutput.Core.csproj" />
     <ProjectReference Include="..\XOutput.Api\XOutput.Api.csproj" />
     <ProjectReference Include="..\XOutput.Client\XOutput.Client.csproj" />
+    <ProjectReference Include="..\XOutput.Emulation\XOutput.Emulation.csproj" />
+    <ProjectReference Include="..\XOutput.Mapping\XOutput.Mapping.csproj" />
   </ItemGroup>
   
   <ItemGroup>

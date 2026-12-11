@@ -3,6 +3,7 @@ using System.Windows;
 using XOutput.App.Devices.Input;
 using XOutput.App.Devices.Input.DirectInput;
 using XOutput.App.Devices.Input.RawInput;
+using XOutput.App.UI.View;
 using XOutput.App.UI.View.InputView;
 using XOutput.DependencyInjection;
 
@@ -78,7 +79,7 @@ namespace XOutput.App.UI
         {
             if (Model.MainContent is FrameworkElement prevEl && prevEl.DataContext is IDisposable disposableVm && !ReferenceEquals(prevEl, nextContent))
             {
-                if (prevEl is DirectInputDeviceView || prevEl is RawInputDeviceView)
+                if (prevEl is DirectInputDeviceView || prevEl is RawInputDeviceView || prevEl is MappedControllerConfigView)
                 {
                     disposableVm.Dispose();
                 }

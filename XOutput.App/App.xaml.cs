@@ -50,9 +50,10 @@ namespace XOutput.App
             globalContext.AddFromConfiguration(typeof(CoreConfiguration));
             globalContext.AddFromConfiguration(typeof(ClientConfiguration));
             globalContext.AddFromConfiguration(typeof(AppConfiguration));
-            globalContext.Discover(GetOrLoadAssemblies("XOutput.Core", "XOutput.Api", "XOutput.Client", "XOutput.App"));
+            globalContext.Discover(GetOrLoadAssemblies("XOutput.Core", "XOutput.Api", "XOutput.Client", "XOutput.Emulation", "XOutput.Mapping", "XOutput.App"));
             logger.Info("Configuration classes are loaded");
 
+            globalContext.Resolve<LocalInputBridge>();
             var mainWindow = ApplicationContext.Global.Resolve<MainWindow>();
             MainWindow = mainWindow;
 

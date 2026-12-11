@@ -6,6 +6,24 @@ import { useMappedControllerMappingQuery } from '../../queries/useMappedControll
 import { useInputsQuery } from '../../queries/useInputsQuery';
 import { AsyncState } from '../components/AsyncState';
 
+const SLOT_LABELS: Record<string, string> = {
+  LX: 'Left Stick X',
+  LY: 'Left Stick Y',
+  RX: 'Right Stick X',
+  RY: 'Right Stick Y',
+  L1: 'Left Bumper (L1)',
+  R1: 'Right Bumper (R1)',
+  L2: 'Left Trigger (L2)',
+  R2: 'Right Trigger (R2)',
+  L3: 'Left Stick Click (L3)',
+  R3: 'Right Stick Click (R3)',
+  Up: 'D-Pad Up',
+  Down: 'D-Pad Down',
+  Left: 'D-Pad Left',
+  Right: 'D-Pad Right',
+  Home: 'Guide / Home',
+};
+
 const AXIS_SLOTS = new Set(['LX', 'LY', 'RX', 'RY']);
 const ORDERED_SLOTS = [
   'LX', 'LY', 'RX', 'RY',
@@ -204,7 +222,7 @@ export const MappedControllerEditor = ({ id }: { id: string }) => {
       await refetch();
       setBanner({
         kind: 'success',
-        text: 'Auto-Map applied (including Z/Rz -> RX/RY detection). Test your sticks and invert RY if needed.',
+        text: 'Auto-Map applied. Move both sticks to verify direction, then save.',
       });
     } catch (err) {
       setBanner({ kind: 'error', text: err instanceof Error ? err.message : 'Auto-Map failed.' });
@@ -248,7 +266,7 @@ export const MappedControllerEditor = ({ id }: { id: string }) => {
             {draft ? draft.name : 'Controller Mapping'}
           </h1>
           <p className="page-desc">
-            Inspect live analog telemetry, run Auto-Map, and invert individual axes such as RX or RY with one click.
+            Assign physical sticks, triggers, and buttons to this virtual controller.
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -313,8 +331,8 @@ export const MappedControllerEditor = ({ id }: { id: string }) => {
                   </div>
 
                   <div className="radar-grid">
-                    <StickRadar label="Left Stick (LX / LY)" x={lx} y={ly} />
-                    <StickRadar label="Right Stick (RX / RY)" x={rx} y={ry} />
+                    <StickRadar label="Left Stick" x={lx} y={ly} />
+                    <StickRadar label="Right Stick" x={rx} y={ry} />
                   </div>
 
                   <div className="grid-two" style={{ paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
@@ -343,7 +361,7 @@ export const MappedControllerEditor = ({ id }: { id: string }) => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     <h2 className="section-title">Quick Auto-Map</h2>
                     <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--muted)' }}>
-                      Automatically binds X/Y and RX/RY (including generic USB Z/Rz right-stick axes) and buttons from the selected hardware device.
+                      Assign sticks, triggers, and buttons from the selected controller.
                     </p>
                     <div className="field">
                       <label htmlFor="automap-device-select">Source Input Hardware</label>
@@ -407,7 +425,7 @@ export const MappedControllerEditor = ({ id }: { id: string }) => {
 
                       return (
                         <tr key={slotKey}>
-                          <th scope="row">{slotKey}</th>
+                          <th scope="row">{SLOT_LABELS[slotKey] ?? slotKey}</th>
                           <td data-label="Input Device">
                             <select
                               aria-label={`${slotKey} input device`}

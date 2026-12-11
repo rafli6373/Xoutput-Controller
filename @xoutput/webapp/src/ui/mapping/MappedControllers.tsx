@@ -128,7 +128,7 @@ export const MappedControllers = () => {
             Mapped Controllers
           </h1>
           <p className="page-desc">
-            Create virtual Xbox 360 or DualShock 4 controllers, apply auto-mapping, and calibrate analog axes including RX and RY.
+            Manage virtual Xbox 360 and DualShock 4 controllers.
           </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={openCreateModal}>
@@ -293,7 +293,7 @@ export const MappedControllers = () => {
           <div className="field">
             <label htmlFor="new-controller-automap">Auto-Map Input Device (Optional)</label>
             <span id="automap-hint" className="field-hint">
-              Automatically maps sticks (including Z/Rz to RX/RY), D-Pad, buttons, and rumble.
+              Maps sticks, D-Pad, buttons, and vibration from this device.
             </span>
             <select
               id="new-controller-automap"

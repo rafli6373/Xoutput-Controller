@@ -69,6 +69,7 @@ jobs:
           $pkg = "dist\XOutput-$($env:VERSION)-win-x64"
           Copy-Item -Recurse -Force "@xoutput\webapp\webapp" "$pkg\server\webapp"
           Copy-Item -Force "scripts\Start-XOutput.bat" "$pkg\Start-XOutput.bat"
+          Copy-Item -Force "scripts\Start-WebServer.bat" "$pkg\Start-WebServer.bat"
           Copy-Item -Force "scripts\Stop-XOutput.bat" "$pkg\Stop-XOutput.bat"
           Copy-Item -Force "LICENSE" "$pkg\LICENSE"
           Compress-Archive -Path "$pkg\*" -DestinationPath "dist\XOutput-$($env:VERSION)-win-x64.zip" -Force

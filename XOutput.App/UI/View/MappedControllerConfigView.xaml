@@ -1,0 +1,178 @@
+<Grid x:Class="XOutput.App.UI.View.MappedControllerConfigView"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:local="clr-namespace:XOutput.App.UI.View"
+      mc:Ignorable="d"
+      d:DataContext="{d:DesignInstance local:MappedControllerConfigViewModel, IsDesignTimeCreatable=False}">
+    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+        <TextBlock Text="CONTROLLER MAPPING" Style="{StaticResource PageKickerStyle}" />
+        <DockPanel LastChildFill="False" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="{Binding Model.ControllerName}" Style="{StaticResource PageTitleStyle}" Margin="0" />
+                <TextBlock Foreground="{StaticResource MutedBrush}" FontSize="12.5" Margin="0,2,0,0">
+                    <Run Text="{Binding Model.DeviceTypeLabel, Mode=OneWay}" />
+                    <Run Text=" | " />
+                    <Run Text="{Binding Model.StatusLabel, Mode=OneWay}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" />
+                </TextBlock>
+            </StackPanel>
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <Button Content="Back" Click="Back_Click" Margin="0,0,8,0" />
+                <Button Content="{Binding Model.ToggleButtonLabel}" Click="ToggleStart_Click" Margin="0,0,8,0" />
+                <Button Content="Save Mapping" Style="{StaticResource PrimaryButtonStyle}" Click="Save_Click" />
+            </WrapPanel>
+        </DockPanel>
+
+        <TextBlock Text="{Binding Model.StatusMessage}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Margin="0,0,0,12" TextWrapping="Wrap" />
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.25*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="0.95*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource PanelBorderStyle}" Margin="0">
+                <StackPanel>
+                    <TextBlock Text="Live Stick &amp; Trigger Preview" Style="{StaticResource SectionTitleStyle}" />
+                    <Grid Margin="0,4,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Left Stick X" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.LX, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.LXText}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Left Stick Y" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.LY, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.LYText}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                    <Grid Margin="0,4,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Right Stick X" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.RX, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.RXText}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Right Stick Y" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.RY, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.RYText}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                    <Grid Margin="0,4,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Left Trigger" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.L2, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.L2Text}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Right Trigger" VerticalAlignment="Center" FontSize="12.5" />
+                        <ProgressBar Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Model.R2, Mode=OneWay}" Margin="6,0" />
+                        <TextBlock Grid.Column="2" Text="{Binding Model.R2Text}" HorizontalAlignment="Right" FontFamily="Consolas" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource PanelBorderStyle}" Margin="0">
+                <StackPanel>
+                    <TextBlock Text="Quick Auto-Map" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="Assign sticks, triggers, and buttons from your connected controller."
+                               Style="{StaticResource MutedTextStyle}" FontSize="12.5" Margin="0,0,0,10" />
+                    <TextBlock Text="Source Controller" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <ComboBox ItemsSource="{Binding Model.AutoMapDevices}"
+                              DisplayMemberPath="Label"
+                              SelectedValuePath="Id"
+                              SelectedValue="{Binding Model.SelectedAutoMapDeviceId}"
+                              Margin="0,0,0,12" />
+                    <Button Content="Apply Auto-Map" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Click="AutoMap_Click" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <TextBlock Text="Input Mapping Matrix" Style="{StaticResource SectionTitleStyle}" />
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="155" />
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="190" />
+                        <ColumnDefinition Width="75" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Target" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" />
+                    <TextBlock Grid.Column="1" Text="Input Device" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
+                    <TextBlock Grid.Column="2" Text="Hardware Source" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
+                    <TextBlock Grid.Column="3" Text="Invert" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Column="4" Text="Live" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Right" />
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Model.Slots}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="155" />
+                                        <ColumnDefinition Width="220" />
+                                        <ColumnDefinition Width="190" />
+                                        <ColumnDefinition Width="75" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{Binding DisplayLabel}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <ComboBox Grid.Column="1"
+                                              Margin="6,0"
+                                              ItemsSource="{Binding DataContext.Model.AvailableDevices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="Id"
+                                              SelectedValue="{Binding SelectedDeviceId}" />
+                                    <ComboBox Grid.Column="2"
+                                              Margin="6,0"
+                                              ItemsSource="{Binding AvailableSources}"
+                                              DisplayMemberPath="Label"
+                                              SelectedValuePath="SourceId"
+                                              SelectedValue="{Binding SelectedSourceId}" />
+                                    <CheckBox Grid.Column="3"
+                                              IsChecked="{Binding Inverted}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              ToolTip="Reverse axis direction" />
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="6,0,0,0">
+                                        <TextBlock Text="{Binding FormattedLiveValue}" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" />
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding LiveValue, Mode=OneWay}" Height="6" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Grid>

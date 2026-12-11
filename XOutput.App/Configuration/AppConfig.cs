@@ -7,6 +7,7 @@ namespace XOutput.App.Configuration
     public class AppConfig : ConfigurationBase, IEquatable<AppConfig>
     {
         public const string Path = "conf/app";
+        public const string DefaultServerUrl = "http://localhost:8000";
 
         public bool Minimized { get; set; }
         public string Language { get; set; }
@@ -17,14 +18,20 @@ namespace XOutput.App.Configuration
         {
             Minimized = false;
             Language = language;
-            ServerUrl = null;
+            ServerUrl = DefaultServerUrl;
             AutoConnect = false;
         }
 
         public bool Equals(AppConfig other)
         {
+            if (other == null)
+            {
+                return false;
+            }
             return Equals(Minimized, other.Minimized) &&
-                Equals(Language, other.Language);
+                Equals(Language, other.Language) &&
+                Equals(ServerUrl, other.ServerUrl) &&
+                Equals(AutoConnect, other.AutoConnect);
         }
     }
 }

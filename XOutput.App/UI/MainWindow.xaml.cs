@@ -1,10 +1,5 @@
 ﻿using NLog;
 using System;
-using System.Diagnostics;
-using System.Linq;
-using System.Net;
-using System.Net.NetworkInformation;
-using System.Net.Sockets;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +11,7 @@ using XOutput.App.UI.View;
 using XOutput.Configuration;
 using XOutput.DependencyInjection;
 using XOutput.External;
+using XOutput.Mapping.Controller;
 using XOutput.Rest;
 using XOutput.Threading;
 
@@ -29,6 +25,7 @@ namespace XOutput.App.UI
         private readonly MainWindowViewModel viewModel;
         private readonly CommandRunner commandRunner;
         private readonly ConfigurationManager configurationManager;
+        private readonly XInputPanel controllersPanel;
 
         private AppConfig appConfig;
 
@@ -49,8 +46,12 @@ namespace XOutput.App.UI
             {
                 translationService.Load(translationService.DefaultLanguage);
             }
+
+            controllersPanel = ApplicationContext.Global.Resolve<XInputPanel>();
+            controllersPanel.ViewModel.ConfigureRequested += OpenControllerConfig;
+            ViewModel.SetMainContent(controllersPanel);
+
             var generalPanel = ApplicationContext.Global.Resolve<GeneralPanel>();
-            ViewModel.Model.MainContent = generalPanel;
             Uri configuredApiUri = null;
             if (!string.IsNullOrWhiteSpace(appConfig.ServerUrl))
             {
@@ -80,50 +81,28 @@ namespace XOutput.App.UI
                     }
                     catch (Exception ex)
                     {
-                        logger.Warn(ex, "AutoConnect to XOutput server failed on startup");
+                        logger.Warn(ex, "Optional remote server AutoConnect failed");
                     }
                 });
             }
         }
 
-        private async void OpenClick(object sender, RoutedEventArgs e)
+        private void OpenControllerConfig(IMappedController controller)
         {
-            string address;
-            try
+            var configView = new MappedControllerConfigView(controller);
+            configView.ViewModel.BackRequested += () =>
             {
-                using (Socket socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0))
-                {
-                    await socket.ConnectAsync("8.8.8.8", 65530);
-                    IPEndPoint endPoint = socket.LocalEndPoint as IPEndPoint;
-                    address = endPoint?.Address.ToString() ?? "localhost";
-                }
-            } 
-            catch
-            {
-                var ipAddresses = NetworkInterface.GetAllNetworkInterfaces()
-                   .Where(i => i.NetworkInterfaceType == NetworkInterfaceType.Ethernet || i.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
-                   .Where(i => i.OperationalStatus == OperationalStatus.Up)
-                   .SelectMany(i => i.GetIPProperties().UnicastAddresses)
-                   .Select(c => c.Address)
-                   .Where(a => a.AddressFamily == AddressFamily.InterNetwork)
-                   .Select(a => a.ToString())
-                   .ToList();
-                address = ipAddresses.FirstOrDefault() ?? "localhost";
-            }
-            int port = 8000;
-            if (!string.IsNullOrWhiteSpace(appConfig?.ServerUrl))
-            {
-                string configured = appConfig.ServerUrl.Trim();
-                if (!configured.Contains("://"))
-                {
-                    configured = $"http://{configured}";
-                }
-                if (Uri.TryCreate(configured, UriKind.Absolute, out var configuredUri) && configuredUri.Port > 0)
-                {
-                    port = configuredUri.Port;
-                }
-            }
-            Process.Start(new ProcessStartInfo($"http://{address}:{port}") { UseShellExecute = true });
+                controllersPanel.ViewModel.RefreshAll();
+                ViewModel.SetMainContent(controllersPanel);
+            };
+            ViewModel.SetMainContent(configView);
+        }
+
+        private void ShowWindowClick(object sender, RoutedEventArgs e)
+        {
+            Show();
+            WindowState = WindowState.Normal;
+            Activate();
         }
 
         private void ExitClick(object sender, RoutedEventArgs e)
@@ -133,15 +112,22 @@ namespace XOutput.App.UI
 
         private void TreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            var selectedItem = (sender as TreeView).SelectedItem;
-            if (selectedItem is IInputDevice)
+            var selectedItem = (sender as TreeView)?.SelectedItem;
+            if (selectedItem is IInputDevice inputDevice)
             {
-                ViewModel.DeviceSelected(selectedItem as IInputDevice);
+                ViewModel.DeviceSelected(inputDevice);
             }
-            else if (selectedItem is TreeViewItem)
+            else if (selectedItem is TreeViewItem treeItem)
             {
-                var treeItem = selectedItem as TreeViewItem;
-                if (treeItem == GeneralTreeViewItem)
+                if (treeItem == XInputTreeViewItem)
+                {
+                    if (controllersPanel != null)
+                    {
+                        controllersPanel.ViewModel.RefreshAll();
+                        ViewModel.SetMainContent(controllersPanel);
+                    }
+                }
+                else if (treeItem == GeneralTreeViewItem)
                 {
                     ViewModel.SetMainContent(ApplicationContext.Global.Resolve<GeneralPanel>());
                 }
@@ -161,14 +147,6 @@ namespace XOutput.App.UI
                 {
                     ViewModel.SetMainContent(ApplicationContext.Global.Resolve<RawInputPanel>());
                 }
-                else if (treeItem == XInputTreeViewItem)
-                {
-                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<XInputPanel>());
-                }
-            }
-            else if (selectedItem == null)
-            {
-                return;
             }
         }
     }
