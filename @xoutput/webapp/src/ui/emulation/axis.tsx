@@ -43,11 +43,12 @@ export class AxisFlow extends AbstractInputFlow<AxisValue> {
     this.fillElement.style.top = Math.min(y, 0.5) * this.element.offsetHeight + 'px';
   }
   protected sendValue(value: AxisValue): void {
+    const prefix = this.key.toLowerCase();
     const data: any = {
-      Type: this.emulator,
+      type: this.emulator,
     };
-    data[this.key + 'X'] = value.x;
-    data[this.key + 'Y'] = -value.y;
+    data[prefix + 'x'] = Math.max(0, Math.min(1, value.x));
+    data[prefix + 'y'] = Math.max(0, Math.min(1, 1 - value.y));
     this.communication.sendMessage(data);
   }
 }

@@ -27,7 +27,7 @@ namespace XOutput.App.Devices.Input
 
         public IInputDevice FindInput(InputDeviceMethod method)
         {
-            return devices[method];
+            return devices.TryGetValue(method, out var device) ? device : null;
         }
 
         public List<IInputDevice> GetInputDevices()
@@ -47,10 +47,10 @@ namespace XOutput.App.Devices.Input
 
         public bool RemoveInput(InputDeviceMethod method)
         {
-            if (devices.ContainsKey(method))
+            if (devices.TryGetValue(method, out var removed))
             {
                 devices.Remove(method);
-                Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(devices[method]));
+                Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(removed));
             }
             return !devices.Any();
         }

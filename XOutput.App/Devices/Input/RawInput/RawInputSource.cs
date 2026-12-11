@@ -31,16 +31,16 @@ namespace XOutput.App.Devices.Input.RawInput
                     (changes) => GetValueFromChanges(changes, usage)) };
                 case Usage.GenericDesktopY:
                     return new RawInputSource[] { new RawInputSource(device, "Y axis", SourceTypes.AxisY, usage,
-                    (changes) => GetValueFromChanges(changes, usage)) };
+                    (changes) => GetInvertedValueFromChanges(changes, usage)) };
                 case Usage.GenericDesktopRy:
                     return new RawInputSource[] { new RawInputSource(device, "Ry axis", SourceTypes.AxisY, usage,
-                    (changes) => GetValueFromChanges(changes, usage)) };
+                    (changes) => GetInvertedValueFromChanges(changes, usage)) };
                 case Usage.GenericDesktopZ:
                     return new RawInputSource[] { new RawInputSource(device, "Z axis", SourceTypes.AxisZ, usage,
                     (changes) => GetValueFromChanges(changes, usage)) };
                 case Usage.GenericDesktopRz:
                     return new RawInputSource[] { new RawInputSource(device, "Rz axis", SourceTypes.AxisZ, usage,
-                    (changes) => GetValueFromChanges(changes, usage)) };
+                    (changes) => GetInvertedValueFromChanges(changes, usage)) };
                 case Usage.Button1:
                 case Usage.Button2:
                 case Usage.Button3:
@@ -97,12 +97,17 @@ namespace XOutput.App.Devices.Input.RawInput
 
         private static double? GetValueFromChanges(Dictionary<Usage, DataValue> changes, Usage usage)
         {
-            if (changes.ContainsKey(usage))
+            if (changes.TryGetValue(usage, out var dataValue))
             {
-                var dataValue = changes[usage];
-                return dataValue.GetScaledValue(0, 1);
+                return Math.Clamp(dataValue.GetScaledValue(0, 1), 0.0, 1.0);
             }
             return null;
+        }
+
+        private static double? GetInvertedValueFromChanges(Dictionary<Usage, DataValue> changes, Usage usage)
+        {
+            var value = GetValueFromChanges(changes, usage);
+            return value.HasValue ? 1.0 - value.Value : null;
         }
 
         private static double? HasDirection(Dictionary<Usage, DataValue> changes, DPadDirection directionCheck)

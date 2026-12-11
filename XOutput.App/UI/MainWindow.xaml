@@ -6,88 +6,96 @@
         xmlns:tb="http://www.hardcodet.net/taskbar"
         xmlns:local="clr-namespace:XOutput.App.UI"
         xmlns:converter="clr-namespace:XOutput.App.UI.Converter"
-        Title="XOutput"
+        Title="XOutput Desktop Host"
+        Width="1040"
+        Height="680"
+        MinWidth="760"
+        MinHeight="480"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance local:MainWindowModel, IsDesignTimeCreatable=False}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="2*"/>
+            <ColumnDefinition Width="270" MinWidth="220" MaxWidth="420" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+
         <tb:TaskbarIcon Visibility="Visible" ToolTipText="XOutput" IconSource="/Resources/icon.ico" MenuActivation="RightClick" PopupActivation="LeftClick" Name="TaskbarIcon">
             <tb:TaskbarIcon.ContextMenu>
                 <ContextMenu>
-                    <MenuItem Header="Open" Click="OpenClick"/>
-                    <MenuItem Header="Exit" Click="ExitClick" Name="ExitButton"/>
+                    <MenuItem Header="Open Web Dashboard" Click="OpenClick" />
+                    <MenuItem Header="Exit" Click="ExitClick" Name="ExitButton" />
                 </ContextMenu>
             </tb:TaskbarIcon.ContextMenu>
         </tb:TaskbarIcon>
-        <TreeView SelectedItemChanged="TreeView_SelectedItemChanged">
-            <TreeViewItem Header="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.General'}" Name="GeneralTreeViewItem"/>
-            <TreeViewItem Name="WindowsApiKeyboardTreeViewItem">
-                <TreeViewItem.Header>
-                    <StackPanel Orientation="Horizontal" >
-                        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiKeyboard'}"/>
+
+        <Border Grid.Column="0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="0,0,1.5,0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Padding="16,16,16,12" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+                    <StackPanel>
+                        <TextBlock Text="XOUTPUT" FontFamily="Bahnschrift, Segoe UI" FontSize="22" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="Local Hardware Input Host" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0" />
                     </StackPanel>
-                </TreeViewItem.Header>
-            </TreeViewItem>
-            <TreeViewItem Name="WindowsApiMouseTreeViewItem">
-                <TreeViewItem.Header>
-                    <StackPanel Orientation="Horizontal" >
-                        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiMouse'}"/>
-                    </StackPanel>
-                </TreeViewItem.Header>
-            </TreeViewItem>
-            <TreeViewItem Name="DirectInputTreeViewItem" ItemsSource="{Binding Model.DirectInputs}">
-                <TreeViewItem.Header>
-                    <StackPanel Orientation="Horizontal" >
-                        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.DirectInput'}"/>
-                    </StackPanel>
-                </TreeViewItem.Header>
-                <TreeViewItem.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock>
-                            <TextBlock Text="{Binding DisplayName}"/>
-                            (<TextBlock Text="{Binding HardwareID}"/>)
-                        </TextBlock>
-                    </DataTemplate>
-                </TreeViewItem.ItemTemplate>
-            </TreeViewItem>
-            <TreeViewItem Name="RawInputTreeViewItem" ItemsSource="{Binding Model.RawInputs}">
-                <TreeViewItem.Header>
-                    <StackPanel Orientation="Horizontal" >
-                        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.RawInput'}"/>
-                    </StackPanel>
-                </TreeViewItem.Header>
-                <TreeViewItem.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock>
-                            <TextBlock Text="{Binding DisplayName}"/>
-                            (<TextBlock Text="{Binding HardwareID}"/>)
-                        </TextBlock>
-                    </DataTemplate>
-                </TreeViewItem.ItemTemplate>
-            </TreeViewItem>
-            <TreeViewItem Name="XInputTreeViewItem" ItemsSource="{Binding Model.XInputs}">
-                <TreeViewItem.Header>
-                    <StackPanel Orientation="Horizontal" >
-                        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.XInput'}"/>
-                    </StackPanel>
-                </TreeViewItem.Header>
-                <TreeViewItem.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock>
-                            <TextBlock Text="{Binding DisplayName}"/>
-                            (<TextBlock Text="{Binding HardwareID}"/>)
-                        </TextBlock>
-                    </DataTemplate>
-                </TreeViewItem.ItemTemplate>
-            </TreeViewItem>
-        </TreeView>
-        <GridSplitter Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="5"/>
-        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-            <ContentControl Content="{Binding Model.MainContent}"/>
+                </Border>
+
+                <TreeView SelectedItemChanged="TreeView_SelectedItemChanged">
+                    <TreeViewItem Header="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.General'}" Name="GeneralTreeViewItem" />
+                    <TreeViewItem Name="WindowsApiKeyboardTreeViewItem">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiKeyboard'}" />
+                        </TreeViewItem.Header>
+                    </TreeViewItem>
+                    <TreeViewItem Name="WindowsApiMouseTreeViewItem">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.WindowsApiMouse'}" />
+                        </TreeViewItem.Header>
+                    </TreeViewItem>
+                    <TreeViewItem Name="DirectInputTreeViewItem" ItemsSource="{Binding Model.DirectInputs}">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.DirectInput'}" />
+                        </TreeViewItem.Header>
+                        <TreeViewItem.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Foreground="{StaticResource TextBrush}">
+                                    <Run Text="{Binding DisplayName, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </TreeViewItem.ItemTemplate>
+                    </TreeViewItem>
+                    <TreeViewItem Name="RawInputTreeViewItem" ItemsSource="{Binding Model.RawInputs}">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.RawInput'}" />
+                        </TreeViewItem.Header>
+                        <TreeViewItem.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Foreground="{StaticResource TextBrush}">
+                                    <Run Text="{Binding DisplayName, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </TreeViewItem.ItemTemplate>
+                    </TreeViewItem>
+                    <TreeViewItem Name="XInputTreeViewItem" ItemsSource="{Binding Model.XInputs}">
+                        <TreeViewItem.Header>
+                            <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='MainMenu.XInput'}" />
+                        </TreeViewItem.Header>
+                        <TreeViewItem.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Foreground="{StaticResource TextBrush}">
+                                    <Run Text="{Binding DisplayName, Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </TreeViewItem.ItemTemplate>
+                    </TreeViewItem>
+                </TreeView>
+            </DockPanel>
+        </Border>
+
+        <GridSplitter Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="4" Background="{StaticResource BorderSubtleBrush}" />
+
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="{StaticResource BgBrush}">
+            <ContentControl Content="{Binding Model.MainContent}" Margin="24" />
         </ScrollViewer>
     </Grid>
 </Window>

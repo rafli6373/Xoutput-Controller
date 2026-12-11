@@ -43,10 +43,11 @@ export class ButtonFlow extends AbstractInputFlow<ButtonValue> {
     }
   }
   protected sendValue(value: ButtonValue): void {
+    const key = this.key.charAt(0).toLowerCase() + this.key.slice(1);
     const data: any = {
-      Type: this.emulator,
+      type: this.emulator,
     };
-    data[this.key] = value;
+    data[key] = value;
     this.communication.sendMessage(data);
   }
 }

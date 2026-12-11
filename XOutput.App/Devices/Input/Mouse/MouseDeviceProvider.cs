@@ -78,6 +78,7 @@ namespace XOutput.App.Devices.Input.Mouse
             {
                 device.Dispose();
                 hook.Dispose();
+                Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(device));
             }
             disposed = true;
         }

@@ -1,4 +1,5 @@
-﻿using XOutput.Common;
+﻿using System;
+using XOutput.Common;
 using XOutput.Emulation.Xbox;
 
 namespace XOutput.Emulation.SCPToolkit
@@ -21,6 +22,7 @@ namespace XOutput.Emulation.SCPToolkit
             report[0] = 0; // Input report
             report[1] = 20; // Message length
             client.Plugin(controllerCount);
+            Connected = true;
             SendInput(new XboxInput
             {
                 LX = 0.5,
@@ -42,6 +44,10 @@ namespace XOutput.Emulation.SCPToolkit
 
         public override void SendInput(XboxInput input)
         {
+            if (!Connected || input == null)
+            {
+                return;
+            }
             SetValueIfNeeded(2, 0, input.Up);
             SetValueIfNeeded(2, 1, input.Down);
             SetValueIfNeeded(2, 2, input.Left);
@@ -86,7 +92,7 @@ namespace XOutput.Emulation.SCPToolkit
         {
             if (value.HasValue)
             {
-                report[index] = (byte)(value.Value * byte.MaxValue);
+                report[index] = (byte)Math.Round(Math.Clamp(value.Value, 0.0, 1.0) * byte.MaxValue);
             }
         }
 
@@ -94,7 +100,12 @@ namespace XOutput.Emulation.SCPToolkit
         {
             if (value.HasValue)
             {
-                ushort axisValue = (ushort)((value.Value - 0.5) * ushort.MaxValue);
+                double clamped = Math.Clamp(value.Value, 0.0, 1.0);
+                double scaled = (clamped - 0.5) * 2.0;
+                short signedAxis = scaled >= 0
+                    ? (short)Math.Round(scaled * short.MaxValue)
+                    : (short)Math.Round(scaled * 32768.0);
+                ushort axisValue = unchecked((ushort)signedAxis);
                 report[index1] = (byte)(axisValue & 0xFF);
                 report[index2] = (byte)((axisValue >> 8) & 0xFF);
             }

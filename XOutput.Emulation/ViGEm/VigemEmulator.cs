@@ -34,12 +34,20 @@ namespace XOutput.Emulation.ViGEm
 
         public XboxDevice CreateXboxDevice()
         {
+            if (!Installed || client == null)
+            {
+                throw new InvalidOperationException("ViGEmBus driver is not installed or initialized.");
+            }
             var controller = client.CreateXbox360Controller();
             return new ViGEmXboxDevice(controller);
         }
 
         public Ds4Device CreateDs4Device()
         {
+            if (!Installed || client == null)
+            {
+                throw new InvalidOperationException("ViGEmBus driver is not installed or initialized.");
+            }
             var controller = client.CreateDualShock4Controller();
             return new ViGEmDs4Device(controller);
         }
@@ -47,7 +55,8 @@ namespace XOutput.Emulation.ViGEm
         public void Close()
         {
             Installed = false;
-            client.Dispose();
+            client?.Dispose();
+            client = null;
         }
 
         private bool Initialize()

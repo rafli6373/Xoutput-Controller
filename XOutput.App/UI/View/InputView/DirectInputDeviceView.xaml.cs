@@ -1,4 +1,5 @@
-﻿using System.Windows.Controls;
+﻿using System.Windows;
+using System.Windows.Controls;
 using XOutput.App.Devices.Input.DirectInput;
 using XOutput.DependencyInjection;
 
@@ -10,13 +11,18 @@ namespace XOutput.App.UI.View.InputView
 
         private readonly DirectInputDeviceViewModel viewModel;
 
-        protected bool disposed = false;
-
         public DirectInputDeviceView(DirectInputDevice inputDevice)
         {
             viewModel = ApplicationContext.Global.Resolve<DirectInputDeviceViewModel>();
+            viewModel.AttachDevice(inputDevice);
             DataContext = viewModel;
             InitializeComponent();
+            Unloaded += (_, __) => viewModel.Dispose();
+        }
+
+        private void ToggleRunning_Click(object sender, RoutedEventArgs e)
+        {
+            viewModel.ToggleRunning();
         }
     }
 }

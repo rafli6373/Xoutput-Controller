@@ -27,14 +27,15 @@ namespace XOutput.Rest
     public class DynamicHttpClientProvider : IHttpClientProvider
     {
         public HttpClient Client { get; set; }
+        public Uri BaseAddress => Client?.BaseAddress;
 
         public void SetBaseAddress(Uri baseAddress)
         {
-            if (Client == null)
+            if (Client != null && Client.BaseAddress == baseAddress)
             {
-                Client = new HttpClient();
+                return;
             }
-            Client.BaseAddress = baseAddress;
+            Client = new HttpClient { BaseAddress = baseAddress };
         }
     }
 

@@ -1,14 +1,17 @@
-﻿using System;
+﻿using NLog;
+using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using XOutput.App.Configuration;
+using XOutput.App.Devices;
 using XOutput.App.Devices.Input;
-using XOutput.App.Devices.Input.DirectInput.Native;
 using XOutput.App.UI.View;
 using XOutput.Configuration;
 using XOutput.DependencyInjection;
@@ -20,6 +23,7 @@ namespace XOutput.App.UI
 {
     public partial class MainWindow : Window, IViewBase<MainWindowViewModel, MainWindowModel>
     {
+        private static readonly ILogger logger = LogManager.GetCurrentClassLogger();
         public MainWindowViewModel ViewModel => viewModel;
 
         private readonly MainWindowViewModel viewModel;
@@ -30,7 +34,8 @@ namespace XOutput.App.UI
 
         [ResolverMethod]
         public MainWindow(MainWindowViewModel viewModel, CommandRunner commandRunner, ConfigurationManager configurationManager,
-            TranslationService translationService, DynamicHttpClientProvider dynamicHttpClientProvider, InputDeviceManager inputDeviceManager)
+            TranslationService translationService, DynamicHttpClientProvider dynamicHttpClientProvider, InputDeviceManager inputDeviceManager,
+            ServerInputBridge serverInputBridge)
         {
             this.viewModel = viewModel;
             this.commandRunner = commandRunner;
@@ -44,27 +49,41 @@ namespace XOutput.App.UI
             {
                 translationService.Load(translationService.DefaultLanguage);
             }
-            ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<GeneralPanel>();
-            if (appConfig.ServerUrl != null)
+            var generalPanel = ApplicationContext.Global.Resolve<GeneralPanel>();
+            ViewModel.Model.MainContent = generalPanel;
+            Uri configuredApiUri = null;
+            if (!string.IsNullOrWhiteSpace(appConfig.ServerUrl))
             {
-                var uri = new Uri($"http://{appConfig.ServerUrl}/api/");
-                dynamicHttpClientProvider.SetBaseAddress(uri);
-                if (appConfig.AutoConnect)
+                string baseUrl = appConfig.ServerUrl.Trim().TrimEnd('/');
+                if (!baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                    !baseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 {
-                    // TODO autoconnect
+                    baseUrl = $"http://{baseUrl}";
+                }
+                if (Uri.TryCreate($"{baseUrl}/api/", UriKind.Absolute, out configuredApiUri))
+                {
+                    dynamicHttpClientProvider.SetBaseAddress(configuredApiUri);
                 }
             }
             if (!appConfig.Minimized)
             {
                 Show();
             }
-            var hinst = WindowHandle.GetCurrentModuleHandle();
-            using(var dinput8 = new DInput8())
-            {
-                var directInput8 = dinput8.DirectInput8Create(hinst);
-                //var res = directInput8.CreateDevice(IntPtr.Zero, 0);
-            }
             inputDeviceManager.Start();
+            if (appConfig.AutoConnect && configuredApiUri != null)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await generalPanel.ViewModel.Connect().ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.Warn(ex, "AutoConnect to XOutput server failed on startup");
+                    }
+                });
+            }
         }
 
         private async void OpenClick(object sender, RoutedEventArgs e)
@@ -76,7 +95,7 @@ namespace XOutput.App.UI
                 {
                     await socket.ConnectAsync("8.8.8.8", 65530);
                     IPEndPoint endPoint = socket.LocalEndPoint as IPEndPoint;
-                    address = endPoint.Address.ToString();
+                    address = endPoint?.Address.ToString() ?? "localhost";
                 }
             } 
             catch
@@ -92,8 +111,19 @@ namespace XOutput.App.UI
                 address = ipAddresses.FirstOrDefault() ?? "localhost";
             }
             int port = 8000;
-            var process = commandRunner.CreatePowershell($"Start \"http://{address}:{port}\"");
-            commandRunner.RunProcess(process);
+            if (!string.IsNullOrWhiteSpace(appConfig?.ServerUrl))
+            {
+                string configured = appConfig.ServerUrl.Trim();
+                if (!configured.Contains("://"))
+                {
+                    configured = $"http://{configured}";
+                }
+                if (Uri.TryCreate(configured, UriKind.Absolute, out var configuredUri) && configuredUri.Port > 0)
+                {
+                    port = configuredUri.Port;
+                }
+            }
+            Process.Start(new ProcessStartInfo($"http://{address}:{port}") { UseShellExecute = true });
         }
 
         private void ExitClick(object sender, RoutedEventArgs e)
@@ -113,32 +143,32 @@ namespace XOutput.App.UI
                 var treeItem = selectedItem as TreeViewItem;
                 if (treeItem == GeneralTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<GeneralPanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<GeneralPanel>());
                 }
                 else if (treeItem == WindowsApiKeyboardTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<WindowsApiKeyboardPanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<WindowsApiKeyboardPanel>());
                 }
                 else if (treeItem == WindowsApiMouseTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<WindowsApiMousePanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<WindowsApiMousePanel>());
                 }
                 else if (treeItem == DirectInputTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<DirectInputPanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<DirectInputPanel>());
                 }
                 else if (treeItem == RawInputTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<RawInputPanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<RawInputPanel>());
                 }
                 else if (treeItem == XInputTreeViewItem)
                 {
-                    ViewModel.Model.MainContent = ApplicationContext.Global.Resolve<XInputPanel>();
+                    ViewModel.SetMainContent(ApplicationContext.Global.Resolve<XInputPanel>());
                 }
             }
-            else
+            else if (selectedItem == null)
             {
-                throw new ArgumentException(nameof(sender));
+                return;
             }
         }
     }

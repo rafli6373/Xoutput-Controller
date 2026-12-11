@@ -78,7 +78,9 @@ namespace XOutput
             {
                 if (File.Exists("nlog.config"))
                 {
-                    LogManager.Configuration = new XmlLoggingConfiguration(XmlReader.Create(File.OpenRead("nlog.config")));
+                    using var stream = File.OpenRead("nlog.config");
+                    using var reader = XmlReader.Create(stream);
+                    LogManager.Configuration = new XmlLoggingConfiguration(reader);
                     return;
                 }
             }
@@ -86,19 +88,27 @@ namespace XOutput
             {
                 // Cannot create logger
             }
-            LogManager.Configuration = new XmlLoggingConfiguration(XmlReader.Create(AssemblyResourceManager.GetResourceStream("XOutput.Server.nlog.config")));
+            using var resourceStream = AssemblyResourceManager.GetResourceStream("XOutput.Server.nlog.config");
+            using var resourceReader = XmlReader.Create(resourceStream);
+            LogManager.Configuration = new XmlLoggingConfiguration(resourceReader);
         }
 
         private Task CheckUpdate(UpdateChecker updateChecker, NotificationService notificationService)
         {
             return updateChecker.CompareReleaseAsync(appVersion).ContinueWith(t => {
+                if (t.IsFaulted || t.IsCanceled)
+                {
+                    logger.Warn(t.Exception, "Failed to check for updates");
+                    notificationService.Add(Notifications.Notifications.VersionCheckError, new List<string>(), NotificationTypes.Warning);
+                    return;
+                }
                 switch (t.Result.Result)
                 {
                     case VersionCompareValues.NeedsUpgrade:
                         notificationService.Add(Notifications.Notifications.NeedsVersionUpgrade, new List<string>() { t.Result.LatestVersion });
                         break;
                     case VersionCompareValues.Error:
-                        notificationService.Add(Notifications.Notifications.VersionCheckError, new List<string>() { }, NotificationTypes.Warning);
+                        notificationService.Add(Notifications.Notifications.VersionCheckError, new List<string>(), NotificationTypes.Warning);
                         break;
                 }
             });
@@ -113,7 +123,7 @@ namespace XOutput
         {
             return assemblyNames.Select(assemblyName =>
             {
-                var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.FullName == assemblyName);
+                var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == assemblyName);
                 if (assembly != null)
                 {
                     return assembly;

@@ -3,7 +3,8 @@ import { DebugRequest, MessageBase, PongResponse } from '@xoutput/api';
 export class WebSocketService {
   connect(path: string, onMessage: (data: MessageBase) => void): Promise<WSSession> {
     return new Promise((resolve, reject) => {
-      const url = `ws://${location.host}/websocket/${path}`;
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${protocol}//${location.host}/websocket/${path}`;
       const websocket = new WebSocket(url);
       let session: WebSocketSessionImpl;
       let pingInterval: number;
@@ -56,9 +57,10 @@ export class WebSocketService {
       console.debug((data as DebugRequest).data);
       return true;
     } else if (data.type === 'Ping') {
+      const ping = data as { timestamp?: number };
       session.sendMessage({
         type: 'Pong',
-        timestamp: new Date().getTime(),
+        timestamp: ping.timestamp ?? new Date().getTime(),
       });
       return true;
     } else if (data.type === 'Pong') {
@@ -85,7 +87,9 @@ class WebSocketSessionImpl implements WSSession {
     return this.websocket && this.websocket.readyState === WebSocket.OPEN;
   }
   sendMessage<T extends MessageBase>(obj: T): void {
-    this.websocket.send(JSON.stringify(obj));
+    if (this.isReady()) {
+      this.websocket.send(JSON.stringify(obj));
+    }
   }
   sendDebug(text: string): void {
     this.sendMessage({

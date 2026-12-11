@@ -2,5 +2,7 @@
 
 export type EmulatorResponse = {
   installed: boolean;
-  SupportedDeviceTypes: DeviceTypes[];
+  supportedDeviceTypes: DeviceTypes[];
 };
+
+export type ListEmulatorsResponse = Record<string, EmulatorResponse>;

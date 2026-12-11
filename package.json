@@ -12,7 +12,7 @@
   "author": "Ármin Csutorás",
   "license": "MIT",
   "scripts": {
-    "prdocution": "pnpm --recursive --workspace-concurrency=1 run build"
+    "production": "pnpm --recursive --workspace-concurrency=1 run build"
   },
   "engines": {
     "node": ">=20.0.0",

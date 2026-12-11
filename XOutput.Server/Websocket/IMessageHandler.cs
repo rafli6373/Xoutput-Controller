@@ -25,28 +25,33 @@ namespace XOutput.Websocket
             pingThreadContext = ThreadCreator.CreateLoop("Ping loop", () => {
                 try
                 {
-                    var r = new PingRequest {
-                        Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    };
                     senderFunction(new PingRequest {
                         Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    });
+                    }).GetAwaiter().GetResult();
                 }
                 catch (Exception ex)
                 {
                     logger.Warn(ex, "Ping failed, closing connection");
-                    closeFunction();
+                    try
+                    {
+                        closeFunction().GetAwaiter().GetResult();
+                    }
+                    catch (Exception closeEx)
+                    {
+                        logger.Debug(closeEx, "Error closing websocket after ping failure");
+                    }
                 }
             }, 5000).Start();
         }
 
         public void Handle(MessageBase message) {
-            if (message is PingRequest) {
-                senderFunction(new PongResponse { Timestamp = (message as PingRequest).Timestamp });
-            } else if (message is PongResponse) {
-                logger.Debug(() => $"Delay is {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (message as PongResponse).Timestamp} ms");
-            } else if (message is DebugRequest) {
-                var debugMessage = message as DebugRequest;
+            if (message is PingRequest pingRequest) {
+                _ = senderFunction(new PongResponse { Timestamp = pingRequest.Timestamp }).ContinueWith(
+                    t => logger.Warn(t.Exception, "Failed to send Pong response"),
+                    System.Threading.Tasks.TaskContinuationOptions.OnlyOnFaulted);
+            } else if (message is PongResponse pongResponse) {
+                logger.Debug(() => $"Delay is {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - pongResponse.Timestamp} ms");
+            } else if (message is DebugRequest debugMessage) {
                 logger.Info("Message from client: " + debugMessage.Data);
             } else {
                 HandleMessage(message);

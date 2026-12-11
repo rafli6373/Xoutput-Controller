@@ -1,9 +1,8 @@
 ﻿using NLog;
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using XOutput.DependencyInjection;
 
@@ -12,10 +11,10 @@ namespace XOutput.App.Devices.Input.Keyboard
     public class KeyboardHook : IDisposable
     {
         private static readonly ILogger logger = LogManager.GetCurrentClassLogger();
-        public event KeyboardHookEvent MouseEvent;
+        public event KeyboardHookEvent KeyboardEvent;
         private IntPtr hookPtr = IntPtr.Zero;
         private HookProc hook;
-        private Dictionary<KeyboardButton, bool> state = new Dictionary<KeyboardButton, bool>();
+        private readonly ConcurrentDictionary<KeyboardButton, bool> state = new ConcurrentDictionary<KeyboardButton, bool>();
         private bool disposed;
 
         [ResolverMethod]
@@ -41,15 +40,15 @@ namespace XOutput.App.Devices.Input.Keyboard
                     if (args != null)
                     {
                         state[args.Button] = args.Pressed;
-                        MouseEvent?.Invoke(args);
+                        KeyboardEvent?.Invoke(args);
                     }
                 }
                 return NativeMethods.CallNextHookEx(hookPtr, nCode, wParam, lParam);
             };
-            hookPtr = NativeMethods.SetWindowsHookEx(HookType.WH_KEYBOARD_LL, hook, Marshal.GetHINSTANCE(Assembly.GetExecutingAssembly().GetModules()[0]), 0);
+            hookPtr = NativeMethods.SetWindowsHookEx(HookType.WH_KEYBOARD_LL, hook, IntPtr.Zero, 0);
             if (hookPtr == IntPtr.Zero)
             {
-                throw new Win32Exception("Unable to set KeyboardHook");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to set KeyboardHook");
             }
             logger.Info("Keyboard Windows API hook is set up");
         }
@@ -61,14 +60,14 @@ namespace XOutput.App.Devices.Input.Keyboard
             }
             if (!NativeMethods.UnhookWindowsHookEx(hookPtr))
             {
-                throw new Win32Exception("Unable to clear KeyboardHook");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to clear KeyboardHook");
             }
             hookPtr = IntPtr.Zero;
         }
 
         public bool IsPressed(KeyboardButton button)
         {
-            return state[button];
+            return state.TryGetValue(button, out var pressed) && pressed;
         }
 
         public void Dispose()
@@ -89,7 +88,7 @@ namespace XOutput.App.Devices.Input.Keyboard
                 {
                     if (!NativeMethods.UnhookWindowsHookEx(hookPtr))
                     {
-                        throw new Win32Exception("Unable to clear MouseHook");
+                        logger.Warn("Unable to clear KeyboardHook during dispose");
                     }
                     hookPtr = IntPtr.Zero;
                 }
@@ -114,8 +113,10 @@ namespace XOutput.App.Devices.Input.Keyboard
             switch (wParam)
             {
                 case KeyboardMessage.WM_KEYDOWN:
+                case KeyboardMessage.WM_SYSKEYDOWN:
                     return new KeyboardHookEventArgs(GetButton(lParam), true);
                 case KeyboardMessage.WM_KEYUP:
+                case KeyboardMessage.WM_SYSKEYUP:
                     return new KeyboardHookEventArgs(GetButton(lParam), false);
                 default:
                     return null;
@@ -124,25 +125,25 @@ namespace XOutput.App.Devices.Input.Keyboard
 
         internal static KeyboardButton GetButton(IntPtr lParam)
         {
-            KBDLLHOOKSTRUCT kbDLLHookStruct = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
+            KBDLLHOOKSTRUCT kbDLLHookStruct = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
             return (KeyboardButton)kbDLLHookStruct.vkCode;
         }
     }
 
     public delegate void KeyboardHookEvent(KeyboardHookEventArgs args);
 
-    internal delegate int HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+    internal delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     internal class NativeMethods
     {
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         public static extern IntPtr SetWindowsHookEx(HookType hookType, HookProc callback, IntPtr hMod, uint dwThreadId);
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         public static extern bool UnhookWindowsHookEx(IntPtr hhk);
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        public static extern int CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        public static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
     }
 
     internal enum HookType
@@ -154,7 +155,7 @@ namespace XOutput.App.Devices.Input.Keyboard
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    internal class POINT
+    internal struct POINT
     {
         public int x;
         public int y;
@@ -164,9 +165,9 @@ namespace XOutput.App.Devices.Input.Keyboard
     internal struct MOUSEHOOKSTRUCT
     {
         public POINT pt;
-        public int hwnd;
-        public int wHitTestCode;
-        public int dwExtraInfo;
+        public IntPtr hwnd;
+        public uint wHitTestCode;
+        public IntPtr dwExtraInfo;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -212,11 +213,11 @@ namespace XOutput.App.Devices.Input.Keyboard
     [StructLayout(LayoutKind.Sequential)]
     internal struct KBDLLHOOKSTRUCT
     {
-        public int vkCode;
-        public int scanCode;
-        public int flags;
-        public int time;
-        public int dwExtraInfo;
+        public uint vkCode;
+        public uint scanCode;
+        public uint flags;
+        public uint time;
+        public IntPtr dwExtraInfo;
     }
 
     internal enum KeyboardMessage

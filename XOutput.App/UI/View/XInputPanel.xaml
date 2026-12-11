@@ -6,5 +6,17 @@
       xmlns:local="clr-namespace:XOutput.App.UI.View"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:XInputPanelViewModel, IsDesignTimeCreatable=False}">
-    <TextBlock>Xinput</TextBlock>
+    <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+        <TextBlock Text="06 / VIRTUAL XINPUT OUTPUT" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="XInput Emulation" Style="{StaticResource PageTitleStyle}" />
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <TextBlock Text="Managed via XOutput.Server + ViGEmBus" Style="{StaticResource SectionTitleStyle}" />
+                <TextBlock Style="{StaticResource MutedTextStyle}" Margin="0,0,0,10">
+                    Virtual Xbox 360 and DualShock 4 controller slots are created by XOutput.Server using ViGEmBus.
+                    Connect XOutput.App on the General panel, then open the Web Dashboard (http://localhost:8000) to create mapped controllers, calibrate RX/RY axes, and start emulation.
+                </TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </Grid>

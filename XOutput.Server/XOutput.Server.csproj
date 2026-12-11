@@ -1,11 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFrameworks>net7.0</TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <RootNamespace>XOutput</RootNamespace>
     <Authors>Ármin Csutorás</Authors>
     <PackageId>XOutput.Server</PackageId>
+    <Version>4.0.0</Version>
+    <AssemblyVersion>4.0.0.0</AssemblyVersion>
+    <FileVersion>4.0.0.0</FileVersion>
     <NeutralLanguage>en</NeutralLanguage>
     <Copyright>Copyright (c) 2023 Ármin Csutorás</Copyright>
   </PropertyGroup>
@@ -23,4 +26,11 @@
   <PropertyGroup>
     <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
   </PropertyGroup>
+
+  <Target Name="CopyWebAppToOutput" AfterTargets="Build" Condition="Exists('..\@xoutput\webapp\webapp\index.html')">
+    <ItemGroup>
+      <WebAppBuildFiles Include="..\@xoutput\webapp\webapp\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WebAppBuildFiles)" DestinationFiles="@(WebAppBuildFiles->'$(OutDir)webapp\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

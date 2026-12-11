@@ -1,8 +1,9 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Threading.Tasks;
-using System.Windows;
 using XOutput.App.Configuration;
+using XOutput.App.Devices;
 using XOutput.Configuration;
 using XOutput.DependencyInjection;
 using XOutput.Rest;
@@ -15,13 +16,20 @@ namespace XOutput.App.UI.View
         private readonly ConfigurationManager configurationManager;
         private readonly TranslationService translationService;
         private readonly DynamicHttpClientProvider dynamicHttpClientProvider;
+        private readonly ServerInputBridge serverInputBridge;
 
         [ResolverMethod]
-        public GeneralPanelViewModel(GeneralPanelModel model, ConfigurationManager configurationManager, TranslationService translationService, DynamicHttpClientProvider dynamicHttpClientProvider) : base(model)
+        public GeneralPanelViewModel(
+            GeneralPanelModel model,
+            ConfigurationManager configurationManager,
+            TranslationService translationService,
+            DynamicHttpClientProvider dynamicHttpClientProvider,
+            ServerInputBridge serverInputBridge) : base(model)
         {
             this.configurationManager = configurationManager;
             this.translationService = translationService;
             this.dynamicHttpClientProvider = dynamicHttpClientProvider;
+            this.serverInputBridge = serverInputBridge;
             foreach (var language in translationService.GetAvailableLanguages())
             {
                 Model.Languages.Add(language);
@@ -30,6 +38,7 @@ namespace XOutput.App.UI.View
             var appConfig = GetAppConfig();
             Model.AutoConnect = appConfig.AutoConnect;
             Model.ServerUrl = appConfig.ServerUrl;
+            Model.IsBridgeConnected = serverInputBridge.IsConnected;
             Model.PropertyChanged += Model_PropertyChanged;
         }
 
@@ -46,28 +55,46 @@ namespace XOutput.App.UI.View
             }
         }
 
+        public string GetNormalizedWebUrl()
+        {
+            string rawUrl = (Model.ServerUrl ?? "http://localhost:8000").Trim().TrimEnd('/');
+            if (string.IsNullOrWhiteSpace(rawUrl))
+            {
+                rawUrl = "http://localhost:8000";
+            }
+            if (!rawUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !rawUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                rawUrl = $"http://{rawUrl}";
+            }
+            return rawUrl;
+        }
+
         public async Task Connect()
         {
             Model.ConnectionErrorMessage = "";
             Model.ServerVersion = "";
             Uri uri;
-            try 
+            try
             {
-                uri = new Uri($"http://{Model.ServerUrl}/api/");
-            } 
+                string rawUrl = GetNormalizedWebUrl();
+                uri = new Uri($"{rawUrl}/api/");
+            }
             catch (UriFormatException)
             {
                 Model.ConnectionErrorMessage = "General.InvalidUriConnectionError";
+                Model.IsBridgeConnected = false;
                 return;
             }
-            try 
+            try
             {
                 var info = await new InfoClient(new StaticHttpClientProvider(uri)).GetInfoAsync();
-                Model.ServerVersion = info.Version;
-            } 
+                Model.ServerVersion = $"Server v{info.Version}";
+            }
             catch
             {
                 Model.ConnectionErrorMessage = "General.FailedToConnectToServerError";
+                Model.IsBridgeConnected = false;
                 return;
             }
             var appConfig = GetAppConfig();
@@ -75,6 +102,21 @@ namespace XOutput.App.UI.View
             appConfig.ServerUrl = Model.ServerUrl;
             configurationManager.Save(appConfig);
             dynamicHttpClientProvider.SetBaseAddress(uri);
+            await serverInputBridge.ConnectAsync(uri);
+            Model.IsBridgeConnected = serverInputBridge.IsConnected;
+        }
+
+        public async Task Disconnect()
+        {
+            await serverInputBridge.DisconnectAsync();
+            Model.IsBridgeConnected = false;
+            Model.ServerVersion = "";
+        }
+
+        public void OpenWebDashboard()
+        {
+            string url = GetNormalizedWebUrl();
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         }
 
         private AppConfig GetAppConfig()

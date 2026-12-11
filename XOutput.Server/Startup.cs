@@ -37,12 +37,10 @@ namespace XOutput
                 app.UseDeveloperExceptionPage();
             }
 
-            app.UseRouting();
-            RegisterWebsocket(app);
-            app.UseFileServer(enableDirectoryBrowsing: false);
-
             var contentRoot = Directory.GetCurrentDirectory();
-            var webRoot = Path.Join(contentRoot, "webapp");
+            var baseDirWebRoot = Path.Join(AppContext.BaseDirectory, "webapp");
+            var cwdWebRoot = Path.Join(contentRoot, "webapp");
+            var webRoot = File.Exists(Path.Join(baseDirWebRoot, "index.html")) ? baseDirWebRoot : cwdWebRoot;
             if (!Directory.Exists(webRoot))
             {
                 Directory.CreateDirectory(webRoot);
@@ -53,11 +51,37 @@ namespace XOutput
             env.WebRootPath = webRoot;
             env.WebRootFileProvider = new PhysicalFileProvider(webRoot);
 
+            app.UseRouting();
+            RegisterWebsocket(app);
+            app.UseFileServer(new FileServerOptions
+            {
+                FileProvider = env.WebRootFileProvider,
+                EnableDirectoryBrowsing = false,
+            });
+
             app.UseSwagger();
 
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
+                endpoints.MapFallback(async context =>
+                {
+                    var reqPath = context.Request.Path.Value ?? string.Empty;
+                    if (reqPath.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
+                        reqPath.StartsWith("/websocket", StringComparison.OrdinalIgnoreCase))
+                    {
+                        context.Response.StatusCode = 404;
+                        return;
+                    }
+                    var indexPath = Path.Join(webRoot, "index.html");
+                    if (File.Exists(indexPath))
+                    {
+                        context.Response.ContentType = "text/html; charset=utf-8";
+                        await Microsoft.AspNetCore.Http.SendFileResponseExtensions.SendFileAsync(context.Response, indexPath);
+                        return;
+                    }
+                    context.Response.StatusCode = 404;
+                });
             });
         }
 
@@ -71,7 +95,7 @@ namespace XOutput
             {
                 if (context.WebSockets.IsWebSocketRequest)
                 {
-                    await webSocketService.HandleWebSocketAsync(context, new CancellationTokenSource().Token);
+                    await webSocketService.HandleWebSocketAsync(context, context.RequestAborted);
                 }
                 else
                 {

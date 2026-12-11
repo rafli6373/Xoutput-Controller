@@ -1,29 +1,23 @@
 import React from 'react';
-import green from '@mui/material/colors/green';
 import { HashRouter } from 'react-router-dom';
-import { Router } from './Router';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from 'react-query';
+import { Router } from './Router';
 
-const productionTheme = createTheme({});
-
-const developmentTheme = createTheme({
-  palette: {
-    primary: green,
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
   },
 });
 
-const theme = process.env.NODE_ENV !== 'production' ? developmentTheme : productionTheme;
-
-const queryClient = new QueryClient();
-
 export const RootElement = () => (
   <HashRouter>
-    <ThemeProvider theme={theme}>
-      <QueryClientProvider client={queryClient}>
-        <Router></Router>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <Router />
+    </QueryClientProvider>
   </HashRouter>
 );
+
 export default RootElement;

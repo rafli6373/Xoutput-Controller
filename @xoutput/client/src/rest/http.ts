@@ -37,6 +37,12 @@ export class HttpService {
 
   private readBody<T>(r: Response, path: string): Promise<T> {
     return r.text().then((body) => {
+      if (!r.ok) {
+        throw new Error(
+          `HTTP ${r.status} ${r.statusText} from ${path}` +
+            (body ? `: ${body.length > 500 ? body.substring(0, 500) + '...' : body}` : '')
+        );
+      }
       if (body) {
         try {
           return JSON.parse(body);

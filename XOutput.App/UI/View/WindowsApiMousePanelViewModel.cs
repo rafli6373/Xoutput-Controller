@@ -31,29 +31,32 @@ namespace XOutput.App.UI.View
 
         private void MouseDevice_InputChanged(object sender, DeviceInputChangedEventArgs e)
         {
-            foreach (var source in e.ChangedValues)
-            {
-                var mouseButton = (MouseButton) source.Offset;
-                bool pressed = source.GetValue() > 0.5;
-                switch (mouseButton)
+            var changed = e.ChangedValues.ToList();
+            Application.Current?.Dispatcher?.BeginInvoke(() => {
+                foreach (var source in changed)
                 {
-                    case MouseButton.Left:
-                        Model.LeftButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
-                        break;
-                    case MouseButton.Right:
-                        Model.RightButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
-                        break;
-                    case MouseButton.Middle:
-                        Model.MiddleButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
-                        break;
-                    case MouseButton.XButton1:
-                        Model.X1ButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
-                        break;
-                    case MouseButton.XButton2:
-                        Model.X2ButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
-                        break;
+                    var mouseButton = (MouseButton) source.Offset;
+                    bool pressed = source.GetValue() > 0.5;
+                    switch (mouseButton)
+                    {
+                        case MouseButton.Left:
+                            Model.LeftButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
+                            break;
+                        case MouseButton.Right:
+                            Model.RightButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
+                            break;
+                        case MouseButton.Middle:
+                            Model.MiddleButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
+                            break;
+                        case MouseButton.XButton1:
+                            Model.X1ButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
+                            break;
+                        case MouseButton.XButton2:
+                            Model.X2ButtonVisibility = pressed ? Visibility.Visible : Visibility.Collapsed;
+                            break;
+                    }
                 }
-            }
+            });
         }
     }
 }

@@ -6,5 +6,36 @@
       xmlns:local="clr-namespace:XOutput.App.UI.View"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:RawInputPanelViewModel, IsDesignTimeCreatable=False}">
-    <TextBlock>Raw input</TextBlock>
+    <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+        <TextBlock Text="05 / RAWINPUT HID PROVIDER" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="RawInput HID Gamepads" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock Text="Reads raw USB HID descriptors directly via HidSharp without DirectInput overhead."
+                   Style="{StaticResource MutedTextStyle}" Margin="0,0,0,16" />
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <CheckBox Content="Enable RawInput HID Scanning" IsChecked="{Binding Model.Enabled}" Margin="0,0,0,12" />
+                <Button Content="Scan HID Devices" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Click="Scan_Click" Margin="0,0,0,12" />
+                <TextBlock Text="{Binding Model.StatusText}" Style="{StaticResource MutedTextStyle}" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <TextBlock Text="Detected RawInput HID Hardware" Style="{StaticResource SectionTitleStyle}" />
+                <ItemsControl ItemsSource="{Binding Model.Devices}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" FontSize="14" />
+                                    <TextBlock Text="{Binding HardwareID}" Foreground="{StaticResource MutedBrush}" FontSize="12" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </Grid>

@@ -77,8 +77,11 @@ namespace XOutput.App.Devices
                 return;
             }
             var devices = GetDevices();
-            devices.Add(device);
-            registryModifierService.SetValue(PARAMETERS, AFFECTED_DEVICES, devices.ToArray());
+            if (!devices.Contains(device))
+            {
+                devices.Add(device);
+                registryModifierService.SetValue(PARAMETERS, AFFECTED_DEVICES, devices.ToArray());
+            }
         }
 
         public bool RemoveAffectedDevice(string device)
@@ -114,9 +117,16 @@ namespace XOutput.App.Devices
             {
                 return;
             }
-            if (disposing)
+            if (disposing && Installed)
             {
-                ClearPid(Process.GetCurrentProcess().Id);
+                try
+                {
+                    ClearPid(Process.GetCurrentProcess().Id);
+                }
+                catch (Exception ex)
+                {
+                    logger.Warn(ex, "Failed to clear HidGuardian PID on dispose");
+                }
             }
             disposed = true;
         }

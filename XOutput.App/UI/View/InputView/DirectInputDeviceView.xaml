@@ -6,5 +6,51 @@
       xmlns:local="clr-namespace:XOutput.App.UI.View.InputView"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:DirectInputDeviceViewModel, IsDesignTimeCreatable=False}">
-    <TextBlock>Direct input</TextBlock>
+    <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+        <TextBlock Text="DIRECTINPUT LIVE TELEMETRY" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="{Binding Model.DisplayName}" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock Text="{Binding Model.HardwareId}" Style="{StaticResource MutedTextStyle}" Margin="0,0,0,14" />
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <TextBlock Text="Polling State" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                    <TextBlock Text="{Binding Model.StatusLabel}" FontWeight="Bold" FontSize="15" Foreground="{StaticResource AccentBrush}" />
+                </StackPanel>
+                <Button DockPanel.Dock="Right"
+                        Content="{Binding Model.ToggleButtonLabel}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Click="ToggleRunning_Click" />
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <TextBlock Text="Live Input Sources (Normalized 0.00 to 1.00)" Style="{StaticResource SectionTitleStyle}" />
+                <ItemsControl ItemsSource="{Binding Model.Sources}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="60" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding TypeLabel}" Foreground="{StaticResource MutedBrush}" FontSize="11" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0">
+                                        <ProgressBar Minimum="0" Maximum="1" Value="{Binding CurrentValue, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding FormattedValue}" VerticalAlignment="Center" HorizontalAlignment="Right" FontFamily="Consolas, Segoe UI" FontWeight="Bold" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
 </Grid>

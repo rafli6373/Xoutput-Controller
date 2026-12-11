@@ -1,4 +1,5 @@
-﻿using System.Windows.Controls;
+﻿using System.Windows;
+using System.Windows.Controls;
 using XOutput.DependencyInjection;
 
 namespace XOutput.App.UI.View
@@ -17,9 +18,19 @@ namespace XOutput.App.UI.View
             InitializeComponent();
         }
 
-        private async void Connect_Click(object sender, System.Windows.RoutedEventArgs e)
+        private async void Connect_Click(object sender, RoutedEventArgs e)
         {
             await viewModel.Connect();
+        }
+
+        private async void Disconnect_Click(object sender, RoutedEventArgs e)
+        {
+            await viewModel.Disconnect();
+        }
+
+        private void OpenDashboard_Click(object sender, RoutedEventArgs e)
+        {
+            viewModel.OpenWebDashboard();
         }
     }
 }

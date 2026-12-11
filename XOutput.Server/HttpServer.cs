@@ -17,16 +17,25 @@ namespace XOutput
         [ResolverMethod]
         public HttpServer(ConfigurationManager configurationManager) {
             config = configurationManager.Load(() => new ServerConfig {
-                Urls = new List<string> { "*:8000", "localhost:8000" },
+                Urls = new List<string> { "*:8000" },
             });
             logger.Info($"Server config loaded with urls: {string.Join(", ", config.Urls)}");
         }
 
         public void Run() {
+            var normalizedUrls = (config.Urls ?? new List<string>())
+                .Where(url => !string.IsNullOrWhiteSpace(url))
+                .Select(url => url.Contains("://") ? url : "http://" + url)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (normalizedUrls.Length == 0)
+            {
+                normalizedUrls = new[] { "http://*:8000" };
+            }
             using var host = Host.CreateDefaultBuilder(Array.Empty<string>())
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
-                    webBuilder.UseUrls(config.Urls.Select(url => "http://" + url).ToArray());
+                    webBuilder.UseUrls(normalizedUrls);
                     webBuilder.UseStartup<Startup>();
                 })
                 .Build();

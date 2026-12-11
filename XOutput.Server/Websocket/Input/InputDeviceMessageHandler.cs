@@ -20,28 +20,38 @@ namespace XOutput.Websocket.Input
 
         protected override void HandleMessage(MessageBase message)
         {
-            if (message is InputDeviceDetailsRequest)
+            if (message is InputDeviceDetailsRequest detailsMessage)
             {
                 if (device != null)
                 {
                     logger.Warn($"Input device was received multiple times");
-                } else {
-                    var detailsMessage = message as InputDeviceDetailsRequest;
-                    var deviceApi = (InputDeviceApi) Enum.Parse(typeof(InputDeviceApi), detailsMessage.InputApi);
-                    device = inputDevices.Create(detailsMessage.Id, detailsMessage.Name, deviceApi, detailsMessage.Sources.Select(InputDeviceSourceWithValue.Create).ToList(), detailsMessage.Targets.Select(InputDeviceTargetWithValue.Create).ToList());
+                }
+                else if (!Enum.TryParse<InputDeviceApi>(detailsMessage.InputApi, ignoreCase: true, out var deviceApi))
+                {
+                    logger.Warn($"Unknown input device API: {detailsMessage.InputApi}");
+                }
+                else
+                {
+                    var sources = (detailsMessage.Sources ?? Enumerable.Empty<InputDeviceSource>()).Select(InputDeviceSourceWithValue.Create).ToList();
+                    var targets = (detailsMessage.Targets ?? Enumerable.Empty<InputDeviceTarget>()).Select(InputDeviceTargetWithValue.Create).ToList();
+                    device = inputDevices.Create(detailsMessage.Id, detailsMessage.Name, deviceApi, sources, targets);
                     device.FeedbackReceived += DeviceFeedbackReceived;
                 }
             }
-            if (message is InputDeviceInputRequest)
+            else if (message is InputDeviceInputRequest inputMessage)
             {
                 if (device == null)
                 {
                     logger.Warn($"Input was received to Input device without sending details first");
-                } 
-                else
+                }
+                else if (inputMessage.Inputs != null)
                 {
-                    var inputMessage = message as InputDeviceInputRequest;
-                    device.SetData(inputMessage.Inputs.ToDictionary(i => i.Id, i => i.Value));
+                    var values = new System.Collections.Generic.Dictionary<int, double>();
+                    foreach (var input in inputMessage.Inputs)
+                    {
+                        values[input.Id] = input.Value;
+                    }
+                    device.SetData(values);
                 }
             }
         }

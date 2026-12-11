@@ -10,6 +10,8 @@ namespace XOutput.App.Devices.Input
     public class InputDeviceManager : IDisposable
     {
         private static readonly ILogger logger = LogManager.GetCurrentClassLogger();
+        public event DeviceConnectedHandler DeviceConnected;
+        public event DeviceDisconnectedHandler DeviceDisconnected;
         private readonly InputConfigManager inputConfigManager;
         private readonly List<IInputDeviceProvider> inputDeviceProviders;
         private readonly List<InputDeviceHolder> devices = new List<InputDeviceHolder>();
@@ -26,6 +28,10 @@ namespace XOutput.App.Devices.Input
             {
                 inputDeviceProvider.Connected += Connected;
                 inputDeviceProvider.Disconnected += Disconnected;
+                foreach (var existingDevice in inputDeviceProvider.GetActiveDevices())
+                {
+                    Connected(inputDeviceProvider, new DeviceConnectedEventArgs(existingDevice));
+                }
             }
             readThreadContext = ThreadCreator.CreateLoop($"Input device manager refresh", RefreshLoop, 5000);
         }
@@ -46,6 +52,7 @@ namespace XOutput.App.Devices.Input
                 }
                 device.SetInput(e.Device.InputMethod, e.Device);
             }
+            DeviceConnected?.Invoke(this, e);
         }
 
         private void Disconnected(object sender, DeviceDisconnectedEventArgs e)
@@ -56,12 +63,17 @@ namespace XOutput.App.Devices.Input
                     devices.Remove(device);
                 }
             }
+            DeviceDisconnected?.Invoke(this, e);
         }
 
         private void RefreshLoop()
         {
             foreach (var provider in inputDeviceProviders)
             {
+                if (!provider.Enabled)
+                {
+                    continue;
+                }
                 try
                 {
                     provider.SearchDevices();
@@ -83,7 +95,10 @@ namespace XOutput.App.Devices.Input
 
         public InputDeviceHolder FindInputDevice(string id)
         {
-            return devices.FirstOrDefault(d => d.UniqueId == id);
+            lock (lockObject)
+            {
+                return devices.FirstOrDefault(d => d.UniqueId == id);
+            }
         }
 
         public IInputDevice FindInputDevice(string id, InputDeviceMethod method)

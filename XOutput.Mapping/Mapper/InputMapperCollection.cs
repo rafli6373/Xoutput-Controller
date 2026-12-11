@@ -23,7 +23,8 @@ namespace XOutput.Mapping.Mapper
 
         public double GetValue(IEnumerable<double> values)
         {
-            return values.Aggregate(CenterPoint, (acc, v) => acc + DiffFromCenter(v));
+            double result = values.Aggregate(CenterPoint, (acc, v) => acc + DiffFromCenter(v));
+            return Math.Clamp(result, 0.0, 1.0);
         }
 
         private double DiffFromCenter(double value)

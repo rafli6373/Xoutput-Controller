@@ -1,4 +1,5 @@
-﻿using XOutput.Emulation;
+﻿using XOutput.Common;
+using XOutput.Emulation;
 using XOutput.Emulation.Ds4;
 using XOutput.Mapping.Input;
 
@@ -6,18 +7,46 @@ namespace XOutput.Mapping.Controller.Ds4
 {
     public class Ds4Controller : ControllerBase<Ds4InputTypes>
     {
+        public override DeviceTypes DeviceType => DeviceTypes.SonyDualShock4;
         public override IDevice Device => device;
+        private readonly object deviceLock = new object();
         private Ds4Device device;
+
+        public Ds4Controller(string id, string name) : base(id, name)
+        {
+        }
 
         public void Start(IDs4Emulator emulator)
         {
-            device = emulator.CreateDs4Device();
+            lock (deviceLock)
+            {
+                if (device != null)
+                {
+                    return;
+                }
+                device = emulator.CreateDs4Device();
+                device.FeedbackEvent += DeviceFeedbackReceived;
+            }
         }
-        
+
         public override void Stop()
         {
-            device.Close();
-            device = null;
+            Ds4Device toClose;
+            lock (deviceLock)
+            {
+                toClose = device;
+                device = null;
+            }
+            if (toClose != null)
+            {
+                toClose.FeedbackEvent -= DeviceFeedbackReceived;
+                toClose.Close();
+            }
+        }
+
+        private void DeviceFeedbackReceived(object sender, Ds4FeedbackEventArgs args)
+        {
+            SetForceFeedback(args.Large, args.Small);
         }
 
         protected override double GetDefaultValue(Ds4InputTypes input)
@@ -27,7 +56,12 @@ namespace XOutput.Mapping.Controller.Ds4
 
         protected override void InputChanged(InputDeviceInputChangedEventArgs args)
         {
-            device.SendInput(new Ds4Input
+            var activeDevice = device;
+            if (activeDevice == null)
+            {
+                return;
+            }
+            activeDevice.SendInput(new Ds4Input
             {
                 Circle = GetBoolValue(Ds4InputTypes.Circle),
                 Cross = GetBoolValue(Ds4InputTypes.Cross),

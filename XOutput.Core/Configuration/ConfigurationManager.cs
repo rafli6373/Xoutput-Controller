@@ -19,15 +19,17 @@ namespace XOutput.Configuration
         {
             string pathWithExtension = GetFilePath(configuration.FilePath);
             string directory = Path.GetDirectoryName(pathWithExtension);
-            if (!Directory.Exists(directory))
+            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
             {
                 Directory.CreateDirectory(directory);
             }
-            using (StreamWriter writer = new StreamWriter(new FileStream(pathWithExtension, FileMode.Create, FileAccess.Write), Encoding.UTF8))
+            string tempPath = pathWithExtension + ".tmp";
+            using (StreamWriter writer = new StreamWriter(new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None), Encoding.UTF8))
             {
                 WriteConfiguration(writer, configuration);
-                logger.Info($"Configuration saved to {pathWithExtension}");
             }
+            File.Move(tempPath, pathWithExtension, overwrite: true);
+            logger.Info($"Configuration saved to {pathWithExtension}");
         }
 
         public T Load<T>(Func<T> defaultGetter) where T : ConfigurationBase
@@ -40,12 +42,31 @@ namespace XOutput.Configuration
             string path = GetFilePath(filePath);
             if (File.Exists(path))
             {
-                using (StreamReader reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read), Encoding.UTF8))
+                try
                 {
-                    var config = ReadConfiguration<T>(reader);
-                    logger.Info($"Configuration loaded from {path}");
-                    config.FilePath = filePath;
-                    return config;
+                    using (StreamReader reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), Encoding.UTF8))
+                    {
+                        var config = ReadConfiguration<T>(reader);
+                        if (config != null)
+                        {
+                            logger.Info($"Configuration loaded from {path}");
+                            config.FilePath = filePath;
+                            return config;
+                        }
+                        logger.Warn($"Configuration file {path} deserialized to null, falling back to default");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    logger.Error(ex, $"Failed to load configuration from {path}, backing up and falling back to default");
+                    try
+                    {
+                        File.Move(path, path + ".corrupt", overwrite: true);
+                    }
+                    catch (Exception backupEx)
+                    {
+                        logger.Warn(backupEx, $"Failed to back up corrupted configuration {path}");
+                    }
                 }
             }
             if (defaultGetter != null)
@@ -74,7 +95,7 @@ namespace XOutput.Configuration
             watcher.Changed += (sender, args) => handler.Invoke(args.FullPath);
             watcher.Created += (sender, args) => handler.Invoke(args.FullPath);
             watcher.Deleted += (sender, args) => handler.Invoke(args.FullPath);
-            watcher.Renamed += (sender, args) => { handler.Invoke(args.OldFullPath); handler.Invoke(args.OldFullPath); };
+            watcher.Renamed += (sender, args) => { handler.Invoke(args.OldFullPath); handler.Invoke(args.FullPath); };
 
             watcher.EnableRaisingEvents = true;
             return watcher;

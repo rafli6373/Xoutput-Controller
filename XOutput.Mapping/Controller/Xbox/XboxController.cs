@@ -1,4 +1,5 @@
-﻿using XOutput.Emulation;
+﻿using XOutput.Common;
+using XOutput.Emulation;
 using XOutput.Emulation.Xbox;
 using XOutput.Mapping.Input;
 
@@ -6,20 +7,48 @@ namespace XOutput.Mapping.Controller.Xbox
 {
     public class XboxController : ControllerBase<XboxInputTypes>
     {
+        public override DeviceTypes DeviceType => DeviceTypes.MicrosoftXbox360;
         public override IDevice Device => device;
+        private readonly object deviceLock = new object();
         private XboxDevice device;
+
+        public XboxController(string id, string name) : base(id, name)
+        {
+        }
 
         public void Start(IXboxEmulator emulator)
         {
-            device = emulator.CreateXboxDevice();
+            lock (deviceLock)
+            {
+                if (device != null)
+                {
+                    return;
+                }
+                device = emulator.CreateXboxDevice();
+                device.FeedbackEvent += DeviceFeedbackReceived;
+            }
         }
-        
+
         public override void Stop()
         {
-            device.Close();
-            device = null;
+            XboxDevice toClose;
+            lock (deviceLock)
+            {
+                toClose = device;
+                device = null;
+            }
+            if (toClose != null)
+            {
+                toClose.FeedbackEvent -= DeviceFeedbackReceived;
+                toClose.Close();
+            }
         }
-        
+
+        private void DeviceFeedbackReceived(object sender, XboxFeedbackEventArgs args)
+        {
+            SetForceFeedback(args.Large, args.Small);
+        }
+
         protected override double GetDefaultValue(XboxInputTypes input)
         {
             return input.GetDefaultValue();
@@ -27,7 +56,12 @@ namespace XOutput.Mapping.Controller.Xbox
 
         protected override void InputChanged(InputDeviceInputChangedEventArgs args)
         {
-            device.SendInput(new XboxInput
+            var activeDevice = device;
+            if (activeDevice == null)
+            {
+                return;
+            }
+            activeDevice.SendInput(new XboxInput
             {
                 A = GetBoolValue(XboxInputTypes.A),
                 B = GetBoolValue(XboxInputTypes.B),

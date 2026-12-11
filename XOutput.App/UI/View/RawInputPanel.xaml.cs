@@ -1,4 +1,5 @@
-﻿using System.Windows.Controls;
+﻿using System.Windows;
+using System.Windows.Controls;
 using XOutput.DependencyInjection;
 
 namespace XOutput.App.UI.View
@@ -15,6 +16,11 @@ namespace XOutput.App.UI.View
             this.viewModel = viewModel;
             DataContext = viewModel;
             InitializeComponent();
+        }
+
+        private void Scan_Click(object sender, RoutedEventArgs e)
+        {
+            viewModel.ScanDevices();
         }
     }
 }

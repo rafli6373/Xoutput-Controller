@@ -1,4 +1,5 @@
-﻿using Nefarius.ViGEm.Client.Targets;
+﻿using System;
+using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.DualShock4;
 using XOutput.Common;
 using XOutput.Emulation.Ds4;
@@ -8,6 +9,10 @@ namespace XOutput.Emulation.ViGEm
     public sealed class ViGEmDs4Device : Ds4Device
     {
         private readonly IDualShock4Controller controller;
+        private bool dpadUp;
+        private bool dpadDown;
+        private bool dpadLeft;
+        private bool dpadRight;
         public bool Connected { get; private set; }
         public override Emulators Emulator => Emulators.ViGEm;
 
@@ -16,7 +21,9 @@ namespace XOutput.Emulation.ViGEm
             this.controller = controller;
             controller.AutoSubmitReport = false;
             controller.Connect();
+#pragma warning disable CS0618
             controller.FeedbackReceived += FeedbackReceived;
+#pragma warning restore CS0618
             Connected = true;
             SendInput(new Ds4Input
             {
@@ -41,7 +48,9 @@ namespace XOutput.Emulation.ViGEm
             if (Connected)
             {
                 Connected = false;
+#pragma warning disable CS0618
                 controller.FeedbackReceived -= FeedbackReceived;
+#pragma warning restore CS0618
                 controller.Disconnect();
                 InvokeClosedEvent(new DeviceDisconnectedEventArgs());
             }
@@ -49,6 +58,10 @@ namespace XOutput.Emulation.ViGEm
 
         public override void SendInput(Ds4Input input)
         {
+            if (!Connected || input == null)
+            {
+                return;
+            }
             SetValueIfNeeded(DualShock4Button.Circle, input.Circle);
             SetValueIfNeeded(DualShock4Button.Cross, input.Cross);
             SetValueIfNeeded(DualShock4Button.Triangle, input.Triangle);
@@ -60,10 +73,10 @@ namespace XOutput.Emulation.ViGEm
             SetValueIfNeeded(DualShock4Button.Share, input.Share);
             SetValueIfNeeded(DualShock4Button.Options, input.Options);
             SetValueIfNeeded(DualShock4SpecialButton.Ps, input.Ps);
-            SetValueIfNeeded(DualShock4Axis.LeftThumbX, input.LX);
-            SetValueIfNeeded(DualShock4Axis.LeftThumbY, input.LY);
-            SetValueIfNeeded(DualShock4Axis.RightThumbX, input.RX);
-            SetValueIfNeeded(DualShock4Axis.RightThumbY, input.RY);
+            SetValueIfNeeded(DualShock4Axis.LeftThumbX, input.LX, invert: false);
+            SetValueIfNeeded(DualShock4Axis.LeftThumbY, input.LY, invert: true);
+            SetValueIfNeeded(DualShock4Axis.RightThumbX, input.RX, invert: false);
+            SetValueIfNeeded(DualShock4Axis.RightThumbY, input.RY, invert: true);
             SetValueIfNeeded(DualShock4Slider.LeftTrigger, input.L2);
             SetValueIfNeeded(DualShock4Slider.RightTrigger, input.R2);
             SetDPadIfNeeded(input.Up, input.Down, input.Left, input.Right);
@@ -79,11 +92,16 @@ namespace XOutput.Emulation.ViGEm
             }
         }
 
-        private void SetValueIfNeeded(DualShock4Axis axis, double? value)
+        private void SetValueIfNeeded(DualShock4Axis axis, double? value, bool invert)
         {
             if (value.HasValue)
             {
-                var newValue = (byte)(value.Value * byte.MaxValue);
+                double clamped = Math.Clamp(value.Value, 0.0, 1.0);
+                if (invert)
+                {
+                    clamped = 1.0 - clamped;
+                }
+                byte newValue = (byte)Math.Round(clamped * byte.MaxValue);
                 controller.SetAxisValue(axis, newValue);
             }
         }
@@ -92,7 +110,7 @@ namespace XOutput.Emulation.ViGEm
         {
             if (value.HasValue)
             {
-                var newValue = (byte)(value.Value * byte.MaxValue);
+                byte newValue = (byte)Math.Round(Math.Clamp(value.Value, 0.0, 1.0) * byte.MaxValue);
                 controller.SetSliderValue(slider, newValue);
             }
         }
@@ -101,7 +119,11 @@ namespace XOutput.Emulation.ViGEm
         {
             if (up.HasValue || down.HasValue || left.HasValue || right.HasValue)
             {
-                var newValue = GetDirection(up, down, left, right);
+                if (up.HasValue) dpadUp = up.Value;
+                if (down.HasValue) dpadDown = down.Value;
+                if (left.HasValue) dpadLeft = left.Value;
+                if (right.HasValue) dpadRight = right.Value;
+                var newValue = GetDirection(dpadUp, dpadDown, dpadLeft, dpadRight);
                 controller.SetDPadDirection(newValue);
             }
         }

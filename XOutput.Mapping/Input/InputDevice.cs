@@ -70,8 +70,35 @@ namespace XOutput.Mapping.Input
 
         public void SetFeedback(double smallMotor, double bigMotor)
         {
-            var mappedTargets = new List<InputDeviceTargetWithValue>(); // TODO complete mapping for targets
-            FeedbackReceived?.Invoke(this, new InputDeviceFeedbackEventArgs(mappedTargets));
+            var allTargets = targets.ToList();
+            if (allTargets.Count == 0)
+            {
+                return;
+            }
+            double clampedSmall = System.Math.Clamp(smallMotor, 0.0, 1.0);
+            double clampedBig = System.Math.Clamp(bigMotor, 0.0, 1.0);
+            if (allTargets.Count == 1)
+            {
+                allTargets[0].Value = System.Math.Max(clampedBig, clampedSmall);
+            }
+            else
+            {
+                allTargets[0].Value = clampedBig;
+                allTargets[1].Value = clampedSmall;
+            }
+            FeedbackReceived?.Invoke(this, new InputDeviceFeedbackEventArgs(allTargets));
+        }
+
+        public bool SetTargetFeedback(int targetId, double value)
+        {
+            var target = FindTarget(targetId);
+            if (target == null)
+            {
+                return false;
+            }
+            target.Value = System.Math.Clamp(value, 0.0, 1.0);
+            FeedbackReceived?.Invoke(this, new InputDeviceFeedbackEventArgs(new List<InputDeviceTargetWithValue> { target }));
+            return true;
         }
     }
 }

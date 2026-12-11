@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Diagnostics;
-using System.Runtime.Serialization;
 
 namespace XOutput.External
 {
-    [Serializable]
     public sealed class ProcessErrorException : Exception
     {
         public Process Process { get; private set; }
@@ -18,16 +16,6 @@ namespace XOutput.External
         public ProcessErrorException(Process process) : this($"Process failed with exit code {process.ExitCode}")
         {
             Process = process;
-        }
-
-        private ProcessErrorException(SerializationInfo info, StreamingContext context) : base(info, context)
-        {
-
-        }
-
-        public override void GetObjectData(SerializationInfo info, StreamingContext context)
-        {
-            base.GetObjectData(info, context);
         }
     }
 }

@@ -79,6 +79,7 @@ namespace XOutput.App.Devices.Input.Keyboard
             {
                 device.Dispose();
                 hook.Dispose();
+                Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(device));
             }
             disposed = true;
         }

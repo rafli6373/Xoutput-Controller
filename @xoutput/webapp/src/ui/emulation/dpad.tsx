@@ -65,12 +65,12 @@ export class DPadFlow extends AbstractInputFlow<DPadValue> {
   }
   protected sendValue(value: DPadValue): void {
     const data: any = {
-      Type: this.emulator,
+      type: this.emulator,
+      up: Boolean(value.up),
+      down: Boolean(value.down),
+      left: Boolean(value.left),
+      right: Boolean(value.right),
     };
-    data.UP = value.up;
-    data.DOWN = value.down;
-    data.LEFT = value.left;
-    data.RIGHT = value.right;
     this.communication.sendMessage(data);
   }
 }

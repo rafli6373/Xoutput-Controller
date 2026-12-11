@@ -15,7 +15,8 @@ namespace XOutput.App.Devices.Input.DirectInput
 
         public static DirectInputSource FromButton(IInputDevice device, DeviceObjectInstance instance, int index)
         {
-            return new DirectInputSource(device, "Button " + instance.Usage, SourceTypes.Button, instance.Offset, state => state.Buttons[index] ? 1 : 0);
+            return new DirectInputSource(device, "Button " + instance.Usage, SourceTypes.Button, instance.Offset,
+                state => index >= 0 && index < state.Buttons.Length && state.Buttons[index] ? 1 : 0);
         }
 
         public static DirectInputSource[] FromDPad(IInputDevice device, int index)
@@ -30,48 +31,73 @@ namespace XOutput.App.Devices.Input.DirectInput
 
         private static DPadDirection GetDirection(JoystickState state, int index)
         {
-            switch (state.PointOfViewControllers[index])
+            if (index < 0 || index >= state.PointOfViewControllers.Length)
             {
-                case -1: return DPadDirection.None;
-                case 0: return DPadDirection.Up;
-                case 4500: return DPadDirection.Up | DPadDirection.Right;
-                case 9000: return DPadDirection.Right;
-                case 13500: return DPadDirection.Down | DPadDirection.Right;
-                case 18000: return DPadDirection.Down;
-                case 22500: return DPadDirection.Down | DPadDirection.Left;
-                case 27000: return DPadDirection.Left;
-                case 31500: return DPadDirection.Up | DPadDirection.Left;
-                default:
-                    throw new ArgumentException(nameof(index));
+                return DPadDirection.None;
             }
+            int pov = state.PointOfViewControllers[index];
+            if (pov < 0 || pov >= 36000)
+            {
+                return DPadDirection.None;
+            }
+            int sector = ((pov + 2250) / 4500) % 8;
+            return sector switch
+            {
+                0 => DPadDirection.Up,
+                1 => DPadDirection.Up | DPadDirection.Right,
+                2 => DPadDirection.Right,
+                3 => DPadDirection.Down | DPadDirection.Right,
+                4 => DPadDirection.Down,
+                5 => DPadDirection.Down | DPadDirection.Left,
+                6 => DPadDirection.Left,
+                7 => DPadDirection.Up | DPadDirection.Left,
+                _ => DPadDirection.None,
+            };
         }
 
         public static DirectInputSource FromAxis(IInputDevice device, DeviceObjectInstance instance)
         {
             SourceTypes type = SourceTypes.AxisX;
-            if (instance.ObjectType == ObjectGuid.XAxis || instance.ObjectType == ObjectGuid.RxAxis)
+            Func<JoystickState, int> axisReader = null;
+
+            if (instance.ObjectType == ObjectGuid.XAxis)
             {
                 type = SourceTypes.AxisX;
+                axisReader = state => state.X;
             }
-            else if (instance.ObjectType == ObjectGuid.YAxis || instance.ObjectType == ObjectGuid.RyAxis)
+            else if (instance.ObjectType == ObjectGuid.YAxis)
             {
                 type = SourceTypes.AxisY;
+                axisReader = state => ushort.MaxValue - state.Y;
             }
-            else if (instance.ObjectType == ObjectGuid.ZAxis || instance.ObjectType == ObjectGuid.RzAxis)
+            else if (instance.ObjectType == ObjectGuid.ZAxis)
             {
                 type = SourceTypes.AxisZ;
+                axisReader = state => state.Z;
             }
-            int axisCount;
-            if (instance.Usage >= 48)
+            else if (instance.ObjectType == ObjectGuid.RxAxis)
             {
-                axisCount = instance.Usage - 48;
+                type = SourceTypes.AxisX;
+                axisReader = state => state.RotationX;
+            }
+            else if (instance.ObjectType == ObjectGuid.RyAxis)
+            {
+                type = SourceTypes.AxisY;
+                axisReader = state => ushort.MaxValue - state.RotationY;
+            }
+            else if (instance.ObjectType == ObjectGuid.RzAxis)
+            {
+                type = SourceTypes.AxisZ;
+                axisReader = state => ushort.MaxValue - state.RotationZ;
             }
             else
             {
-                axisCount = instance.ObjectId.InstanceNumber;
+                int axisCount = instance.Usage >= 48 ? instance.Usage - 48 : instance.ObjectId.InstanceNumber;
+                axisReader = state => GetAxisValue(state, axisCount);
             }
+
             string name = instance.Name;
-            return new DirectInputSource(device, name, type, instance.Offset, state => GetAxisValue(state, axisCount) / (double)ushort.MaxValue);
+            return new DirectInputSource(device, name, type, instance.Offset, state => Math.Clamp(axisReader(state) / (double)ushort.MaxValue, 0.0, 1.0));
         }
 
         private static int GetAxisValue(JoystickState state, int instanceNumber)
@@ -93,7 +119,7 @@ namespace XOutput.App.Devices.Input.DirectInput
                 case 4:
                     return ushort.MaxValue - state.RotationY;
                 case 5:
-                    return state.RotationZ;
+                    return ushort.MaxValue - state.RotationZ;
                 case 6:
                     return state.AccelerationX;
                 case 7:

@@ -11,7 +11,8 @@ namespace XOutput.Serialization
         private readonly Dictionary<string, Type> mapping;
         private readonly JsonSerializerOptions serializerOptions = new JsonSerializerOptions
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true
         };
 
         public MessageReader(Dictionary<string, Type> mapping)
@@ -29,7 +30,7 @@ namespace XOutput.Serialization
         public MessageBase ReadString(string input)
         {
             var message = JsonSerializer.Deserialize<MessageBase>(input, serializerOptions);
-            if (!mapping.ContainsKey(message.Type))
+            if (message == null || string.IsNullOrEmpty(message.Type) || !mapping.ContainsKey(message.Type))
             {
                 return message;
             }

@@ -36,6 +36,7 @@ namespace XOutput.App.Devices.Input.DirectInput
         private readonly DirectInputSource[] sources;
         private readonly ForceFeedbackTarget[] targets;
         private readonly Dictionary<ForceFeedbackTarget, DirectDeviceForceFeedback> forceFeedbacks;
+        private readonly List<InputSource> changedSourcesBuffer = new List<InputSource>();
         private readonly Joystick joystick;
         private readonly InputConfigManager inputConfigManager;
         private bool disposed = false;
@@ -72,25 +73,34 @@ namespace XOutput.App.Devices.Input.DirectInput
                 {
                     logger.Warn($"Failed to set cooperative level to exclusive for {ToString()}");
                 }
-                var constantForce = joystick.GetEffects().FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
-                if (constantForce == null)
+                var effects = joystick.GetEffects();
+                var constantForce = effects.FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
+                force = constantForce ?? effects.FirstOrDefault();
+                if (force != null)
                 {
-                    force = joystick.GetEffects().FirstOrDefault();
+                    var actuatorAxes = joystick.GetObjects().Where(doi => doi.ObjectId.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator)).ToArray();
+                    targets = actuatorAxes.Select(i => new ForceFeedbackTarget(this, i.Name, i.Offset)).ToArray();
+                    forceFeedbacks = targets.ToDictionary(t => t, t => new DirectDeviceForceFeedback(joystick, UniqueId, force, actuatorAxes.First(a => a.Offset == t.Offset)));
                 }
                 else
                 {
-                    force = constantForce;
+                    targets = Array.Empty<ForceFeedbackTarget>();
+                    forceFeedbacks = new Dictionary<ForceFeedbackTarget, DirectDeviceForceFeedback>();
                 }
-                var actuatorAxes = joystick.GetObjects().Where(doi => doi.ObjectId.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator)).ToArray();
-                targets = actuatorAxes.Select(i => new ForceFeedbackTarget(this, i.Name, i.Offset)).ToArray();
-                forceFeedbacks = targets.ToDictionary(t => t, t => new DirectDeviceForceFeedback(joystick, UniqueId, force, actuatorAxes.First(a => a.Offset == t.Offset)));
             }
             else
             {
-                targets = new ForceFeedbackTarget[0];
+                targets = Array.Empty<ForceFeedbackTarget>();
                 forceFeedbacks = new Dictionary<ForceFeedbackTarget, DirectDeviceForceFeedback>();
             }
-            joystick.Acquire();
+            try
+            {
+                joystick.Acquire();
+            }
+            catch (SharpDXException ex)
+            {
+                logger.Warn(ex, $"Initial Acquire failed for {DisplayName}; will retry on read loop");
+            }
             inputChangedEventArgs = new DeviceInputChangedEventArgs(this);
         }
 
@@ -98,15 +108,21 @@ namespace XOutput.App.Devices.Input.DirectInput
         {
             if (!Running)
             {
-                InputConfiguration.Sources.ForEach(s => {
-                    var source = FindSource(s.Offset);
-                    if (source != null) {
-                        source.Update(s);
-                    }
-                });
+                if (InputConfiguration?.Sources != null)
+                {
+                    InputConfiguration.Sources.ForEach(s => {
+                        var source = FindSource(s.Offset);
+                        if (source != null) {
+                            source.Update(s);
+                        }
+                    });
+                }
                 readThreadContext = ThreadCreator.CreateLoop($"{DisplayName} DirectInput reader", ReadLoop, 1).Start();
-                forceFeedbackThreadContext = ThreadCreator.CreateLoop($"{DisplayName} DirectInput force feedback", ForceFeedbackLoop, 10).Start();
-                if (!InputConfiguration.Autostart) {
+                if (forceFeedbacks.Count > 0)
+                {
+                    forceFeedbackThreadContext = ThreadCreator.CreateLoop($"{DisplayName} DirectInput force feedback", ForceFeedbackLoop, 10).Start();
+                }
+                if (InputConfiguration != null && !InputConfiguration.Autostart) {
                     InputConfiguration.Autostart = true;
                     inputConfigManager.SaveConfig(this);
                 }
@@ -117,9 +133,13 @@ namespace XOutput.App.Devices.Input.DirectInput
         {
             if (Running)
             {
-                readThreadContext.Cancel().Wait();
-                forceFeedbackThreadContext.Cancel().Wait();
-                if (InputConfiguration.Autostart) {
+                readThreadContext?.Cancel().Wait();
+                readThreadContext?.Dispose();
+                readThreadContext = null;
+                forceFeedbackThreadContext?.Cancel().Wait();
+                forceFeedbackThreadContext?.Dispose();
+                forceFeedbackThreadContext = null;
+                if (InputConfiguration != null && InputConfiguration.Autostart) {
                     InputConfiguration.Autostart = false;
                     inputConfigManager.SaveConfig(this);
                 }
@@ -128,11 +148,39 @@ namespace XOutput.App.Devices.Input.DirectInput
 
         private void ReadLoop()
         {
-            JoystickState state = joystick.GetCurrentState();
-            var changedSources = sources.Where(s => s.Refresh(state)).ToArray();
-            inputChangedEventArgs.Refresh(changedSources);
-            if (inputChangedEventArgs.ChangedValues.Any())
+            JoystickState state;
+            try
             {
+                state = joystick.GetCurrentState();
+            }
+            catch (SharpDXException ex) when (ex.ResultCode == ResultCode.InputLost || ex.ResultCode == ResultCode.NotAcquired)
+            {
+                try
+                {
+                    joystick.Acquire();
+                }
+                catch (SharpDXException acquireEx)
+                {
+                    logger.Debug(acquireEx, $"Failed to re-acquire {DisplayName}");
+                }
+                return;
+            }
+            catch (SharpDXException ex) when (ex.ResultCode == ResultCode.Unplugged || ex.ResultCode == ResultCode.OtherApplicationHasPriority)
+            {
+                logger.Debug(ex, $"DirectInput device {DisplayName} is temporarily unavailable or unplugged");
+                return;
+            }
+            changedSourcesBuffer.Clear();
+            for (int i = 0; i < sources.Length; i++)
+            {
+                if (sources[i].Refresh(state))
+                {
+                    changedSourcesBuffer.Add(sources[i]);
+                }
+            }
+            if (changedSourcesBuffer.Count > 0)
+            {
+                inputChangedEventArgs.Refresh(changedSourcesBuffer);
                 InputChanged?.Invoke(this, inputChangedEventArgs);
             }
         }
@@ -191,7 +239,21 @@ namespace XOutput.App.Devices.Input.DirectInput
             if (disposing)
             {
                 readThreadContext?.Cancel()?.Wait();
+                readThreadContext?.Dispose();
                 forceFeedbackThreadContext?.Cancel()?.Wait();
+                forceFeedbackThreadContext?.Dispose();
+                foreach (var forceFeedback in forceFeedbacks.Values)
+                {
+                    forceFeedback.Dispose();
+                }
+                forceFeedbacks.Clear();
+                try
+                {
+                    joystick.Unacquire();
+                }
+                catch (SharpDXException)
+                {
+                }
                 joystick.Dispose();
             }
             disposed = true;

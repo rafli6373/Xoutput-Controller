@@ -30,6 +30,7 @@ namespace XOutput.App.Devices.Input.RawInput
         private readonly DeviceInputChangedEventArgs inputChangedEventArgs;
         private readonly ForceFeedbackTarget[] targets = new ForceFeedbackTarget[0];
         private readonly HidDevice device;
+        private readonly HidStream hidStream;
         private readonly HidDeviceInputReceiver inputReceiver;
         private readonly DeviceItemInputParser inputParser;
         private readonly InputConfigManager inputConfigManager;
@@ -43,6 +44,7 @@ namespace XOutput.App.Devices.Input.RawInput
         {
             this.inputConfigManager = inputConfigManager;
             this.device = device;
+            this.hidStream = hidStream;
             inputReportBuffer = new byte[device.GetMaxInputReportLength()];
             inputReceiver = reportDescriptor.CreateHidDeviceInputReceiver();
             inputParser = deviceItem.CreateDeviceItemInputParser();
@@ -63,14 +65,17 @@ namespace XOutput.App.Devices.Input.RawInput
         {
             if (!Running)
             {
-                InputConfiguration.Sources.ForEach(s => {
-                    var source = FindSource(s.Offset);
-                    if (source != null) {
-                        source.Update(s);
-                    }
-                });
+                if (InputConfiguration?.Sources != null)
+                {
+                    InputConfiguration.Sources.ForEach(s => {
+                        var source = FindSource(s.Offset);
+                        if (source != null) {
+                            source.Update(s);
+                        }
+                    });
+                }
                 readThreadContext = ThreadCreator.CreateLoop($"{DisplayName} RawInput reader", ReadLoop, 1).Start();
-                if (!InputConfiguration.Autostart) {
+                if (InputConfiguration != null && !InputConfiguration.Autostart) {
                     InputConfiguration.Autostart = true;
                     inputConfigManager.SaveConfig(this);
                 }
@@ -81,8 +86,10 @@ namespace XOutput.App.Devices.Input.RawInput
         {
             if (Running)
             {
-                readThreadContext.Cancel().Wait();
-                if (InputConfiguration.Autostart) {
+                readThreadContext?.Cancel().Wait();
+                readThreadContext?.Dispose();
+                readThreadContext = null;
+                if (InputConfiguration != null && InputConfiguration.Autostart) {
                     InputConfiguration.Autostart = false;
                     inputConfigManager.SaveConfig(this);
                 }
@@ -150,6 +157,8 @@ namespace XOutput.App.Devices.Input.RawInput
             if (disposing)
             {
                 readThreadContext?.Cancel()?.Wait();
+                readThreadContext?.Dispose();
+                hidStream?.Dispose();
             }
             disposed = true;
         }

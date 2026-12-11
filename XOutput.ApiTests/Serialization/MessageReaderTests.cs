@@ -57,5 +57,25 @@ namespace XOutput.Serialization.Tests
             Assert.IsNotNull(message);
             Assert.AreEqual("test", message.Type);
         }
+
+        [TestMethod]
+        public void CaseInsensitiveRxRyTest()
+        {
+            string input = "{\"Type\":\"XboxInput\",\"RX\":0.75,\"RY\":0.25}";
+            var message = reader.ReadString(input) as XboxInputRequest;
+            Assert.IsNotNull(message);
+            Assert.AreEqual("XboxInput", message.Type);
+            Assert.AreEqual(0.75, message.RX.Value, 0.001);
+            Assert.AreEqual(0.25, message.RY.Value, 0.001);
+        }
+
+        [TestMethod]
+        public void MissingTypeDoesNotThrowTest()
+        {
+            string input = "{}";
+            var message = reader.ReadString(input);
+            Assert.IsNotNull(message);
+            Assert.IsNull(message.Type);
+        }
     }
 }

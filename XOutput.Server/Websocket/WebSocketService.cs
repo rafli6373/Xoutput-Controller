@@ -66,21 +66,46 @@ namespace XOutput.Websocket
             }
         }
 
-        private Task WriteStringAsync(WebSocket ws, string message, CancellationToken cancellationToken)
+        private async Task WriteStringAsync(WebSocket ws, SemaphoreSlim sendLock, string message, CancellationToken cancellationToken)
         {
             var data = Encoding.UTF8.GetBytes(message);
             ArraySegment<byte> buffer = new ArraySegment<byte>(data);
-            if (ws.State == WebSocketState.Open)
+            await sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                return ws.SendAsync(buffer, WebSocketMessageType.Text, true, cancellationToken);
+                if (ws.State == WebSocketState.Open)
+                {
+                    await ws.SendAsync(buffer, WebSocketMessageType.Text, true, cancellationToken).ConfigureAwait(false);
+                }
             }
-            return ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", CancellationToken.None);
+            finally
+            {
+                sendLock.Release();
+            }
         }
 
         private async Task HandleWebSocketContextAsync(WebSocket ws, HttpContext httpContext, IWebSocketHandler handler, CancellationToken cancellationToken)
         {
-            CloseFunction closeFunction = () => ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", CancellationToken.None);
-            SenderFunction sendFunction = (message) => WriteStringAsync(ws, messageWriter.GetString(message), cancellationToken);
+            using var sendLock = new SemaphoreSlim(1, 1);
+            CloseFunction closeFunction = async () =>
+            {
+                if (ws.State == WebSocketState.Open || ws.State == WebSocketState.CloseReceived)
+                {
+                    await sendLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                    try
+                    {
+                        if (ws.State == WebSocketState.Open || ws.State == WebSocketState.CloseReceived)
+                        {
+                            await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", CancellationToken.None).ConfigureAwait(false);
+                        }
+                    }
+                    finally
+                    {
+                        sendLock.Release();
+                    }
+                }
+            };
+            SenderFunction sendFunction = (message) => WriteStringAsync(ws, sendLock, messageWriter.GetString(message), cancellationToken);
             IMessageHandler messageHandler;
             try
             {
@@ -89,24 +114,41 @@ namespace XOutput.Websocket
             catch (Exception e)
             {
                 logger.Error(e, "Error occured while creating handlers for {0}", httpContext.Request.Path);
-                httpContext.Response.StatusCode = 500;
+                if (ws.State == WebSocketState.Open)
+                {
+                    await ws.CloseAsync(WebSocketCloseStatus.InternalServerError, "Failed to initialize handler", CancellationToken.None).ConfigureAwait(false);
+                }
                 return;
             }
 
-            while (ws.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
+            try
             {
-                string requestMessage = await webSocketHelper.ReadStringAsync(ws, Encoding.UTF8, cancellationToken);
-                if (requestMessage == null)
+                while (ws.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
                 {
-                    continue;
+                    string requestMessage = await webSocketHelper.ReadStringAsync(ws, Encoding.UTF8, cancellationToken).ConfigureAwait(false);
+                    if (requestMessage == null)
+                    {
+                        break;
+                    }
+                    ProcessMessage(requestMessage, messageHandler);
                 }
-                ProcessMessage(requestMessage, messageHandler);
+                if (ws.State == WebSocketState.Open || ws.State == WebSocketState.CloseReceived)
+                {
+                    await closeFunction().ConfigureAwait(false);
+                }
             }
-            if (ws.State == WebSocketState.Open)
+            catch (OperationCanceledException)
             {
-                await closeFunction();
+                logger.Debug("WebSocket connection cancelled for {0}", httpContext.Request.Path);
             }
-            messageHandler.Close();
+            catch (WebSocketException ex)
+            {
+                logger.Warn(ex, "WebSocket disconnected abruptly for {0}", httpContext.Request.Path);
+            }
+            finally
+            {
+                messageHandler.Close();
+            }
         }
 
         private void ProcessMessage(string requestMessage, IMessageHandler messageHandler)

@@ -7,12 +7,12 @@ export * from './common/input/InputDeviceSource';
 export * from './common/input/InputDeviceTarget';
 
 export * from './rest/emulation/EmulatedControllerInfo';
-export * from './rest/mapping/CreateMappedControllerRequest';
-export * from './rest/emulation/EmulatedControllerInfo';
 export * from './rest/emulation/ListEmulatorsResponse';
 export * from './rest/help/Info';
 export * from './rest/input/InputDeviceInfo';
+export * from './rest/mapping/CreateMappedControllerRequest';
 export * from './rest/mapping/MappedControllerInfo';
+export * from './rest/mapping/MappedControllerMapping';
 export * from './rest/notifications/Notification';
 
 export * from './websocket/MessageBase';

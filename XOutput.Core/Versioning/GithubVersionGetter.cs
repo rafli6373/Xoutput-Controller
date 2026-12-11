@@ -12,7 +12,7 @@ namespace XOutput.Versioning
         /// <summary>
         /// GitHub URL to check the latest release version.
         /// </summary>
-        private const string GithubURL = "https://raw.githubusercontent.com/csutorasa/XOutput/master/latest.version";
+        private const string GithubURL = "https://raw.githubusercontent.com/rafli6373/Xoutput-Controller/main/latest.version";
 
         private static readonly ILogger logger = LogManager.GetCurrentClassLogger();
         private readonly HttpClient client = new HttpClient();
@@ -20,7 +20,6 @@ namespace XOutput.Versioning
         [ResolverMethod]
         public GithubVersionGetter()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
             client.DefaultRequestHeaders.Add("User-Agent", "System.Net.Http.HttpClient");
         }
 

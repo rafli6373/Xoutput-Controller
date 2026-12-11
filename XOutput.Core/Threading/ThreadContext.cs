@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 
 namespace XOutput.Threading
 {
-    public class ThreadContext
+    public class ThreadContext : IDisposable
     {
         public bool Running => !Stopped;
         private bool Stopped => thread == null || thread.ThreadState.HasFlag(ThreadState.Stopped) || thread.ThreadState.HasFlag(ThreadState.Aborted) || thread.ThreadState.HasFlag(ThreadState.Unstarted);
@@ -13,6 +13,7 @@ namespace XOutput.Threading
         private readonly Thread thread;
         private readonly CancellationTokenSource tokenSource;
         private readonly ThreadResult result;
+        private bool disposed;
 
         internal ThreadContext(Thread thread, CancellationTokenSource tokenSource, ThreadResult result)
         {
@@ -30,19 +31,25 @@ namespace XOutput.Threading
 
         public ThreadContext Start()
         {
-            if (Stopped)
+            if (thread != null && thread.ThreadState.HasFlag(ThreadState.Unstarted))
             {
                 thread.Start();
                 return this;
             }
-            throw new InvalidOperationException("Thread is already running!");
+            throw new InvalidOperationException("Thread has already been started or stopped.");
         }
 
         public ThreadContext Cancel()
         {
-            if (!Stopped)
+            if (!Stopped && !disposed)
             {
-                tokenSource.Cancel();
+                try
+                {
+                    tokenSource.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
             }
             return this;
         }
@@ -58,9 +65,18 @@ namespace XOutput.Threading
 
         public Task<ThreadResult> WaitAsync()
         {
-            var task = new Task<ThreadResult>(() => Wait());
-            task.Start();
-            return task;
+            return Task.Run(Wait);
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+            Cancel();
+            tokenSource.Dispose();
+            disposed = true;
         }
     }
 }

@@ -15,7 +15,8 @@ namespace XOutput.Emulation.SCPToolkit
 
         public IEnumerable<DeviceTypes> SupportedDeviceTypes { get; } = new DeviceTypes[] { DeviceTypes.MicrosoftXbox360 };
 
-        private int counter = 0;
+        private readonly HashSet<int> usedSlots = new HashSet<int>();
+        private readonly object slotLock = new object();
         private ScpClient client;
 
         [ResolverMethod]
@@ -26,15 +27,44 @@ namespace XOutput.Emulation.SCPToolkit
 
         public XboxDevice CreateXboxDevice()
         {
-            int controllerIndex = Interlocked.Increment(ref counter);
-            return new ScpDevice(controllerIndex, client);
+            if (!Installed || client == null)
+            {
+                throw new InvalidOperationException("SCPToolkit driver is not installed or initialized.");
+            }
+            int controllerIndex;
+            lock (slotLock)
+            {
+                controllerIndex = 1;
+                while (usedSlots.Contains(controllerIndex))
+                {
+                    controllerIndex++;
+                }
+                usedSlots.Add(controllerIndex);
+            }
+            var device = new ScpDevice(controllerIndex, client);
+            device.Closed += (s, e) =>
+            {
+                lock (slotLock)
+                {
+                    usedSlots.Remove(controllerIndex);
+                }
+            };
+            return device;
         }
 
         public void Close()
         {
             Installed = false;
-            client.UnplugAll();
-            client.Dispose();
+            lock (slotLock)
+            {
+                usedSlots.Clear();
+            }
+            if (client != null)
+            {
+                client.UnplugAll();
+                client.Dispose();
+                client = null;
+            }
         }
 
         private bool Initialize()

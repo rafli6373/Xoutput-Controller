@@ -7,28 +7,49 @@
       xmlns:component="clr-namespace:XOutput.App.UI.Component"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:GeneralPanelViewModel, IsDesignTimeCreatable=False}">
-    <StackPanel>
-        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.Title'}" Margin="5"/>
-        <component:Titled Title="General.Language">
-            <ComboBox ItemsSource="{Binding Model.Languages}" SelectedValue="{Binding Model.SelectedLanguage}" HorizontalAlignment="Left" Width="150"/>
-        </component:Titled>
-        <component:Titled Title="General.ServerUrl">
+    <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+        <TextBlock Text="01 / GENERAL &amp; SERVER BRIDGE" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.Title'}" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock Text="Connect this local input host to XOutput.Server so your DirectInput, RawInput, keyboard, and mouse devices appear in the Web Dashboard."
+                   Style="{StaticResource MutedTextStyle}" Margin="0,0,0,16" />
+
+        <Border Style="{StaticResource PanelBorderStyle}">
             <StackPanel>
-                <TextBox Text="{Binding Model.ServerUrl}" HorizontalAlignment="Left" Width="250"/>
-                <CheckBox IsChecked="{Binding Model.AutoConnect}" HorizontalAlignment="Left"
-                          Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.AutoConnect'}"/>
-                <Button Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.Connect'}"
-                        HorizontalAlignment="Left" Click="Connect_Click" Width="150"/>
-                <TextBlock HorizontalAlignment="Left" Width="250">
-                    <TextBlock.Text>
-                        <MultiBinding Converter="{StaticResource DynamicTranslator}">
-                            <Binding Path="Translation.Language" />
-                            <Binding Path="Model.ConnectionErrorMessage" />
-                        </MultiBinding>
-                    </TextBlock.Text>
-                </TextBlock>
-                <TextBlock Text="{Binding Model.ServerVersion}" HorizontalAlignment="Left" Width="250"/>
+                <TextBlock Text="Server Bridge" Style="{StaticResource SectionTitleStyle}" />
+                <component:Titled Title="General.ServerUrl">
+                    <StackPanel>
+                        <TextBox Text="{Binding Model.ServerUrl, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left" Width="320" />
+                        <CheckBox IsChecked="{Binding Model.AutoConnect}" HorizontalAlignment="Left" Margin="0,10,0,10"
+                                  Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.AutoConnect'}" />
+                        <WrapPanel>
+                            <Button Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='General.Connect'}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Click="Connect_Click" Margin="0,0,8,8" />
+                            <Button Content="Disconnect" Click="Disconnect_Click" Margin="0,0,8,8" />
+                            <Button Content="Open Web Dashboard" Click="OpenDashboard_Click" Margin="0,0,0,8" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Model.BridgeStatusText}" Foreground="{StaticResource AccentBrush}" FontWeight="SemiBold" Margin="0,8,0,2" />
+                        <TextBlock Text="{Binding Model.ServerVersion}" Foreground="{StaticResource SuccessBrush}" />
+                        <TextBlock Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,4,0,0">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource DynamicTranslator}">
+                                    <Binding Path="Translation.Language" />
+                                    <Binding Path="Model.ConnectionErrorMessage" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </StackPanel>
+                </component:Titled>
             </StackPanel>
-        </component:Titled>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <TextBlock Text="Interface Language" Style="{StaticResource SectionTitleStyle}" />
+                <component:Titled Title="General.Language">
+                    <ComboBox ItemsSource="{Binding Model.Languages}" SelectedValue="{Binding Model.SelectedLanguage}" HorizontalAlignment="Left" Width="200" />
+                </component:Titled>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Grid>

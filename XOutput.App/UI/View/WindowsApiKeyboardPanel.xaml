@@ -6,22 +6,29 @@
       xmlns:local="clr-namespace:XOutput.App.UI.View"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:WindowsApiKeyboardPanelViewModel, IsDesignTimeCreatable=False}">
-    <StackPanel>
-        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='WindowsApiKeyboard.Title'}" Margin="5"/>
-        <CheckBox Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='WindowsApiKeyboard.Enabled'}" IsChecked="{Binding Model.Enabled}" Margin="5"/>
-        <ItemsControl ItemsSource="{Binding Model.PressedButtons}">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal"/>
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <Border Background="LightGray" BorderBrush="Black">
-                        <TextBlock Text="{Binding}" Margin="3" />
-                    </Border>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+    <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+        <TextBlock Text="02 / WINDOWS API KEYBOARD" Style="{StaticResource PageKickerStyle}" />
+        <TextBlock Text="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='WindowsApiKeyboard.Title'}" Style="{StaticResource PageTitleStyle}" />
+        <Border Style="{StaticResource PanelBorderStyle}">
+            <StackPanel>
+                <CheckBox Content="{Binding Translation.Language, Converter={StaticResource Translator}, ConverterParameter='WindowsApiKeyboard.Enabled'}"
+                          IsChecked="{Binding Model.Enabled}" Margin="0,0,0,12" />
+                <TextBlock Text="Active Keys" Style="{StaticResource MutedTextStyle}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding Model.PressedButtons}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource AccentBrush}" BorderBrush="{StaticResource BorderBrushToken}" BorderThickness="1" CornerRadius="4" Margin="0,0,6,6" Padding="8,4">
+                                <TextBlock Text="{Binding}" Foreground="{StaticResource AccentFgBrush}" FontWeight="Bold" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Grid>

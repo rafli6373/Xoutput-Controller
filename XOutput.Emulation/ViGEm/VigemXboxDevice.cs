@@ -1,4 +1,5 @@
-﻿using Nefarius.ViGEm.Client.Targets;
+﻿using System;
+using Nefarius.ViGEm.Client.Targets;
 using Nefarius.ViGEm.Client.Targets.Xbox360;
 using XOutput.Common;
 using XOutput.Emulation.Xbox;
@@ -50,6 +51,10 @@ namespace XOutput.Emulation.ViGEm
 
         public override void SendInput(XboxInput input)
         {
+            if (!Connected || input == null)
+            {
+                return;
+            }
             SetValueIfNeeded(Xbox360Button.A, input.A);
             SetValueIfNeeded(Xbox360Button.B, input.B);
             SetValueIfNeeded(Xbox360Button.X, input.X);
@@ -87,7 +92,11 @@ namespace XOutput.Emulation.ViGEm
         {
             if (value.HasValue)
             {
-                var newValue = (short)((value.Value - 0.5) * 2 * short.MaxValue);
+                double clamped = Math.Clamp(value.Value, 0.0, 1.0);
+                double scaled = (clamped - 0.5) * 2.0;
+                short newValue = scaled >= 0
+                    ? (short)Math.Round(scaled * short.MaxValue)
+                    : (short)Math.Round(scaled * 32768.0);
                 controller.SetAxisValue(axis, newValue);
             }
         }
@@ -96,7 +105,7 @@ namespace XOutput.Emulation.ViGEm
         {
             if (value.HasValue)
             {
-                var newValue = (byte)(value.Value * byte.MaxValue);
+                byte newValue = (byte)Math.Round(Math.Clamp(value.Value, 0.0, 1.0) * byte.MaxValue);
                 controller.SetSliderValue(slider, newValue);
             }
         }

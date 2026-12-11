@@ -30,8 +30,9 @@ namespace XOutput.App.UI.View
         }
         private void KeyboardDevice_InputChanged(object sender, DeviceInputChangedEventArgs e)
         {
-            App.Current.Dispatcher.Invoke(() => {
-                foreach (var source in e.ChangedValues)
+            var changed = e.ChangedValues.ToList();
+            App.Current?.Dispatcher?.BeginInvoke(() => {
+                foreach (var source in changed)
                 {
                     var keyboardButton = (KeyboardButton) source.Offset;
                     bool pressed = source.GetValue() > 0.5;

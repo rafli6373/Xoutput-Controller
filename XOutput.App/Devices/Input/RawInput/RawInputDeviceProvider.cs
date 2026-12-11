@@ -39,7 +39,7 @@ namespace XOutput.App.Devices.Input.RawInput
         private readonly IdHelper idHelper;
         private readonly List<IInputDevice> currentDevices = new List<IInputDevice>();
         private readonly object lockObject = new object();
-        private bool enabled = false;
+        private bool enabled = true;
         private bool disposed = false;
         private bool allDevices = false;
 
@@ -56,12 +56,16 @@ namespace XOutput.App.Devices.Input.RawInput
         {
             lock (lockObject)
             {
-                return currentDevices;
+                return currentDevices.ToList();
             }
         }
 
         public void SearchDevices()
         {
+            if (!enabled)
+            {
+                return;
+            }
             var local = DeviceList.Local;
             var devices = local.GetDevices(DeviceTypes.Hid).OfType<HidDevice>();
             List<string> instances = new List<string>();
@@ -81,23 +85,34 @@ namespace XOutput.App.Devices.Input.RawInput
                     }
                     try
                     {
-                        HidStream hidStream;
-                        if (device.TryOpen(out hidStream))
+                        var reportDescriptor = device.GetReportDescriptor();
+                        var deviceItems = reportDescriptor.DeviceItems.Where(i => Match(i,
+                            Usage.GenericDesktopGamepad, Usage.GenericDesktopJoystick, Usage.GenericDesktopMultiaxisController)).ToList();
+                        if (deviceItems.Count == 0)
                         {
-                            hidStream.ReadTimeout = Timeout.Infinite;
-                            var reportDescriptor = device.GetReportDescriptor();
-                            var deviceItems = reportDescriptor.DeviceItems.Where(i => Match(i,
-                                Usage.GenericDesktopGamepad, Usage.GenericDesktopJoystick, Usage.GenericDesktopMultiaxisController));
-                            foreach (var deviceItem in deviceItems)
+                            continue;
+                        }
+                        foreach (var deviceItem in deviceItems)
+                        {
+                            if (device.TryOpen(out HidStream hidStream))
                             {
-                                var inputDevice = new RawInputDevice(inputConfigManager, idHelper, device, reportDescriptor, deviceItem, hidStream, uniqueId);
-                                var config = inputConfigManager.LoadConfig(inputDevice);
-                                inputDevice.InputConfiguration = config;
-                                if (config.Autostart) {
-                                    inputDevice.Start();
+                                try
+                                {
+                                    hidStream.ReadTimeout = Timeout.Infinite;
+                                    var inputDevice = new RawInputDevice(inputConfigManager, idHelper, device, reportDescriptor, deviceItem, hidStream, uniqueId);
+                                    var config = inputConfigManager.LoadConfig(inputDevice);
+                                    inputDevice.InputConfiguration = config;
+                                    if (config.Autostart) {
+                                        inputDevice.Start();
+                                    }
+                                    currentDevices.Add(inputDevice);
+                                    Connected?.Invoke(this, new DeviceConnectedEventArgs(inputDevice));
                                 }
-                                currentDevices.Add(inputDevice);
-                                Connected?.Invoke(this, new DeviceConnectedEventArgs(inputDevice));
+                                catch
+                                {
+                                    hidStream.Dispose();
+                                    throw;
+                                }
                             }
                         }
                     }
@@ -127,12 +142,20 @@ namespace XOutput.App.Devices.Input.RawInput
 
         private void Start()
         {
-
+            SearchDevices();
         }
 
         private void Stop()
         {
-
+            lock (lockObject)
+            {
+                foreach (var device in currentDevices.ToArray())
+                {
+                    currentDevices.Remove(device);
+                    device.Dispose();
+                    Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(device));
+                }
+            }
         }
 
         public void Dispose()

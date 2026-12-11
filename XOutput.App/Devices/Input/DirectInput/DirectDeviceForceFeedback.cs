@@ -46,7 +46,7 @@ namespace XOutput.App.Devices.Input.DirectInput
             this.joystick = joystick;
             this.force = force;
             this.uniqueId = uniqueId;
-            Error = false;
+            Error = force == null;
             gain = joystick.Properties.ForceFeedbackGain;
             samplePeriod = joystick.Capabilities.ForceFeedbackSamplePeriod;
             axes = new int[] { (int)actuator.ObjectId };
@@ -74,6 +74,11 @@ namespace XOutput.App.Devices.Input.DirectInput
 
         private Effect DoForceFeedback(Effect oldEffect, int[] axes, int[] directions, double value)
         {
+            if (force == null)
+            {
+                Error = true;
+                return oldEffect;
+            }
             var effectParams = new EffectParameters
             {
                 Flags = EffectFlags.Cartesian | EffectFlags.ObjectIds,
@@ -92,28 +97,34 @@ namespace XOutput.App.Devices.Input.DirectInput
             effectParams.Parameters = cf;
             try
             {
+                if (oldEffect != null)
+                {
+                    oldEffect.SetParameters(effectParams, EffectParameterFlags.TypeSpecificParameters | EffectParameterFlags.NoRestart);
+                    return oldEffect;
+                }
                 var newEffect = new Effect(joystick, force.Guid, effectParams);
-                oldEffect?.Dispose();
                 newEffect.Start();
                 return newEffect;
             }
             catch (SharpDXException e)
             {
-                if (e.Message.Contains("E_NOTIMPL"))
+                if (e.ResultCode == Result.NotImplemented || e.Message.Contains("E_NOTIMPL"))
                 {
-                    logger.Error(e, "Force feedback is not implmented");
+                    logger.Error(e, "Force feedback is not implemented");
                     notificationService.Add(Notifications.Notifications.ForceFeedbackNotImplemented, new[] { uniqueId }, NotificationTypes.Error);
                     Error = true;
-                    throw new InvalidOperationException("Force feedback is not implmented", e);
+                    oldEffect?.Dispose();
+                    return null;
                 }
-                logger.Warn(e, $"Failed to create and start effect for {ToString()}");
+                logger.Warn(e, $"Failed to create or update force feedback effect for {uniqueId}");
+                oldEffect?.Dispose();
                 return null;
             }
         }
 
         private int CalculateMagnitude(double value)
         {
-            return (int)(gain * value);
+            return (int)(gain * Math.Clamp(value, 0.0, 1.0));
         }
     }
 }

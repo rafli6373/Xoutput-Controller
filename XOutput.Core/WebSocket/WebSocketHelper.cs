@@ -1,5 +1,5 @@
 ﻿using System;
-using System.Linq;
+using System.IO;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
@@ -27,20 +27,23 @@ namespace XOutput.Websocket
         public async Task<byte[]> ReadBytesAsync(System.Net.WebSockets.WebSocket websocket, CancellationToken cancellationToken)
         {
             WebSocketReceiveResult result;
-            var buffer = new ArraySegment<byte>(new byte[8192]);
-            int length = 0;
+            var buffer = new byte[8192];
+            using var stream = new MemoryStream();
             do
             {
-                result = await websocket.ReceiveAsync(buffer, cancellationToken);
-                if (result.CloseStatus != null)
+                result = await websocket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close || result.CloseStatus != null)
                 {
                     return null;
                 }
-                length += result.Count;
+                if (result.Count > 0)
+                {
+                    stream.Write(buffer, 0, result.Count);
+                }
             }
             while (!result.EndOfMessage);
 
-            return buffer.Array.Take(length).ToArray();
+            return stream.ToArray();
         }
 
         public Task SendStringAsync(System.Net.WebSockets.WebSocket websocket, string message, Encoding encoding, CancellationToken cancellationToken)

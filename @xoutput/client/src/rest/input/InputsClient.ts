@@ -6,6 +6,6 @@ export const inputsClient = {
     return http.get<InputDeviceInfo[]>('/inputs');
   },
   getInput(id: string): Promise<InputDeviceInfo> {
-    return http.get<InputDeviceInfo>(`/inputs/${id}`);
+    return http.get<InputDeviceInfo>(`/inputs/${encodeURIComponent(id)}`);
   },
 };

@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Windows;
 using XOutput.App.Devices.Input;
 using XOutput.App.Devices.Input.DirectInput;
 using XOutput.App.Devices.Input.RawInput;
@@ -7,7 +8,7 @@ using XOutput.DependencyInjection;
 
 namespace XOutput.App.UI
 {
-    public class MainWindowViewModel : ViewModelBase<MainWindowModel>
+    public class MainWindowViewModel : ViewModelBase<MainWindowModel>, IDisposable
     {
         private readonly InputDeviceManager inputDeviceManager;
 
@@ -17,15 +18,72 @@ namespace XOutput.App.UI
             this.inputDeviceManager = inputDeviceManager;
             foreach (var inputDeviceHolder in inputDeviceManager.GetInputDevices())
             {
-                foreach (var inputDevice in inputDeviceHolder.GetInputDevices().Where(d => d.InputMethod == InputDeviceMethod.DirectInput).OfType<DirectInputDevice>())
+                foreach (var inputDevice in inputDeviceHolder.GetInputDevices())
                 {
-                    Model.DirectInputs.Add(inputDevice);
-                }
-                foreach (var inputDevice in inputDeviceHolder.GetInputDevices().Where(d => d.InputMethod == InputDeviceMethod.RawInput).OfType<RawInputDevice>())
-                {
-                    Model.RawInputs.Add(inputDevice);
+                    AddDevice(inputDevice);
                 }
             }
+            this.inputDeviceManager.DeviceConnected += OnDeviceConnected;
+            this.inputDeviceManager.DeviceDisconnected += OnDeviceDisconnected;
+        }
+
+        private void OnDeviceConnected(object sender, DeviceConnectedEventArgs e)
+        {
+            RunOnUiThread(() => AddDevice(e.Device));
+        }
+
+        private void OnDeviceDisconnected(object sender, DeviceDisconnectedEventArgs e)
+        {
+            RunOnUiThread(() => RemoveDevice(e.Device));
+        }
+
+        private void AddDevice(IInputDevice device)
+        {
+            if (device is DirectInputDevice directInput && !Model.DirectInputs.Contains(directInput))
+            {
+                Model.DirectInputs.Add(directInput);
+            }
+            else if (device is RawInputDevice rawInput && !Model.RawInputs.Contains(rawInput))
+            {
+                Model.RawInputs.Add(rawInput);
+            }
+        }
+
+        private void RemoveDevice(IInputDevice device)
+        {
+            if (device is DirectInputDevice directInput)
+            {
+                Model.DirectInputs.Remove(directInput);
+            }
+            else if (device is RawInputDevice rawInput)
+            {
+                Model.RawInputs.Remove(rawInput);
+            }
+        }
+
+        private static void RunOnUiThread(Action action)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null || dispatcher.CheckAccess())
+            {
+                action();
+            }
+            else
+            {
+                dispatcher.BeginInvoke(action);
+            }
+        }
+
+        public void SetMainContent(FrameworkElement nextContent)
+        {
+            if (Model.MainContent is FrameworkElement prevEl && prevEl.DataContext is IDisposable disposableVm && !ReferenceEquals(prevEl, nextContent))
+            {
+                if (prevEl is DirectInputDeviceView || prevEl is RawInputDeviceView)
+                {
+                    disposableVm.Dispose();
+                }
+            }
+            Model.MainContent = nextContent;
         }
 
         public void DeviceSelected(IInputDevice inputDevice)
@@ -33,12 +91,18 @@ namespace XOutput.App.UI
             switch (inputDevice.InputMethod)
             {
                 case InputDeviceMethod.DirectInput:
-                    Model.MainContent = new DirectInputDeviceView(inputDevice as DirectInputDevice);
+                    SetMainContent(new DirectInputDeviceView(inputDevice as DirectInputDevice));
                     break;
                 case InputDeviceMethod.RawInput:
-                    Model.MainContent = new RawInputDeviceView(inputDevice as RawInputDevice);
+                    SetMainContent(new RawInputDeviceView(inputDevice as RawInputDevice));
                     break;
             }
+        }
+
+        public void Dispose()
+        {
+            inputDeviceManager.DeviceConnected -= OnDeviceConnected;
+            inputDeviceManager.DeviceDisconnected -= OnDeviceDisconnected;
         }
     }
 }

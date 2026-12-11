@@ -78,10 +78,28 @@ namespace XOutput.App.UI.View
             }
         }
 
+        private bool isBridgeConnected;
+        public bool IsBridgeConnected
+        {
+            get => isBridgeConnected;
+            set
+            {
+                if (isBridgeConnected != value)
+                {
+                    isBridgeConnected = value;
+                    OnPropertyChanged(nameof(IsBridgeConnected));
+                    OnPropertyChanged(nameof(BridgeStatusText));
+                }
+            }
+        }
+
+        public string BridgeStatusText => IsBridgeConnected
+            ? "Connected (Streaming local controllers to XOutput.Server)"
+            : "Disconnected";
+
         [ResolverMethod]
         public GeneralPanelModel()
         {
-
         }
     }
 }

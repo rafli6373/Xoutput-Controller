@@ -29,31 +29,33 @@ namespace XOutput.Websocket.Xbox
 
         protected override void HandleMessage(MessageBase message)
         {
-            var inputMessage = message as XboxInputRequest;
-            device.SendInput(new XboxInput
+            if (message is XboxInputRequest inputMessage)
             {
-                A = inputMessage.A,
-                B = inputMessage.B,
-                X = inputMessage.X,
-                Y = inputMessage.Y,
-                L1 = inputMessage.L1,
-                L3 = inputMessage.L3,
-                R1 = inputMessage.R1,
-                R3 = inputMessage.R3,
-                Start = inputMessage.Start,
-                Back = inputMessage.Back,
-                Home = inputMessage.Home,
-                Up = inputMessage.Up,
-                Down = inputMessage.Down,
-                Left = inputMessage.Left,
-                Right = inputMessage.Right,
-                LX = inputMessage.LX,
-                LY = inputMessage.LY,
-                RX = inputMessage.RX,
-                RY = inputMessage.RY,
-                L2 = inputMessage.L2,
-                R2 = inputMessage.R2,
-            });
+                device.SendInput(new XboxInput
+                {
+                    A = inputMessage.A,
+                    B = inputMessage.B,
+                    X = inputMessage.X,
+                    Y = inputMessage.Y,
+                    L1 = inputMessage.L1,
+                    L3 = inputMessage.L3,
+                    R1 = inputMessage.R1,
+                    R3 = inputMessage.R3,
+                    Start = inputMessage.Start,
+                    Back = inputMessage.Back,
+                    Home = inputMessage.Home,
+                    Up = inputMessage.Up,
+                    Down = inputMessage.Down,
+                    Left = inputMessage.Left,
+                    Right = inputMessage.Right,
+                    LX = inputMessage.LX,
+                    LY = inputMessage.LY,
+                    RX = inputMessage.RX,
+                    RY = inputMessage.RY,
+                    L2 = inputMessage.L2,
+                    R2 = inputMessage.R2,
+                });
+            }
         }
 
         public override void Close()

@@ -1,8 +1,8 @@
-import { EmulatorResponse } from '@xoutput/api';
+import { ListEmulatorsResponse } from '@xoutput/api';
 import { http } from '../http';
 
 export const emulationClient = {
-  getInfo(): Promise<EmulatorResponse> {
-    return http.get<EmulatorResponse>('/emulators');
+  getInfo(): Promise<ListEmulatorsResponse> {
+    return http.get<ListEmulatorsResponse>('/emulators');
   },
 };

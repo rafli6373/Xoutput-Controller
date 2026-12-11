@@ -12,7 +12,12 @@ namespace XOutput.App.Devices.Input.DirectInput
 {
     public sealed class DirectInputDeviceProvider : IInputDeviceProvider
     {
-        private const string EmulatedSCPID = "028e045e-0000-0000-0000-504944564944";
+        private static readonly HashSet<string> EmulatedProductGuids = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "028e045e-0000-0000-0000-504944564944", // ViGEm / SCP Xbox 360
+            "05c4054c-0000-0000-0000-504944564944", // ViGEm DualShock 4 v1
+            "09cc054c-0000-0000-0000-504944564944", // ViGEm DualShock 4 v2
+        };
 
         private static readonly ILogger logger = LogManager.GetCurrentClassLogger();
 
@@ -45,7 +50,7 @@ namespace XOutput.App.Devices.Input.DirectInput
         private readonly SharpDX.DirectInput.DirectInput directInput = new SharpDX.DirectInput.DirectInput();
         private readonly List<IInputDevice> currentDevices = new List<IInputDevice>();
         private readonly object lockObject = new object();
-        private bool enabled = false;
+        private bool enabled = true;
         private bool disposed = false;
         private bool allDevices = false;
 
@@ -60,6 +65,10 @@ namespace XOutput.App.Devices.Input.DirectInput
 
         public void SearchDevices()
         {
+            if (!enabled)
+            {
+                return;
+            }
             lock (lockObject)
             {
                 IEnumerable<DeviceInstance> instances = directInput.GetDevices();
@@ -74,9 +83,8 @@ namespace XOutput.App.Devices.Input.DirectInput
                 List<string> uniqueIds = new List<string>();
                 foreach (var instance in instances)
                 {
-                    string instanceGuid = instance.InstanceGuid.ToString();
                     string productGuid = instance.ProductGuid.ToString();
-                    if (productGuid != EmulatedSCPID)
+                    if (!EmulatedProductGuids.Contains(productGuid))
                     {
                         var device = CreateDevice(instance, uniqueIds);
                         if (device == null)
@@ -157,34 +165,30 @@ namespace XOutput.App.Devices.Input.DirectInput
             return null;
         }
 
-        private string GetUniqueId(DeviceInstance deviceInstance, Joystick joystick)
-        {
-            if (deviceInstance.IsHumanInterfaceDevice)
-            {
-                return IdHelper.GetUniqueId(joystick.Properties.InterfacePath);
-            }
-            else
-            {
-                return deviceInstance.InstanceGuid.ToString();
-            }
-        }
-
         public IEnumerable<IInputDevice> GetActiveDevices()
         {
             lock (lockObject)
             {
-                return currentDevices;
+                return currentDevices.ToList();
             }
         }
 
         private void Start()
         {
-
+            SearchDevices();
         }
 
         private void Stop()
         {
-
+            lock (lockObject)
+            {
+                foreach (var device in currentDevices.ToArray())
+                {
+                    currentDevices.Remove(device);
+                    device.Dispose();
+                    Disconnected?.Invoke(this, new DeviceDisconnectedEventArgs(device));
+                }
+            }
         }
 
         public void Dispose()
