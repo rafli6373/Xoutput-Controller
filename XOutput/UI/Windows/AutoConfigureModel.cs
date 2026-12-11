@@ -12,6 +12,21 @@ namespace XOutput.UI.Windows
             get => xInput;
             set { if (xInput != value) { xInput = value; OnPropertyChanged(nameof(XInput)); } }
         }
+        private string directionHint;
+        public string DirectionHint
+        {
+            get => directionHint;
+            set
+            {
+                if (directionHint != value)
+                {
+                    directionHint = value;
+                    OnPropertyChanged(nameof(DirectionHint));
+                    OnPropertyChanged(nameof(DirectionHintVisibility));
+                }
+            }
+        }
+        public Visibility DirectionHintVisibility => string.IsNullOrEmpty(directionHint) ? Visibility.Collapsed : Visibility.Visible;
         private bool isAuto = true;
         public bool IsAuto
         {

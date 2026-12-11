@@ -90,6 +90,11 @@ namespace XOutput.UI.Windows
                 device.SetForceFeedback(0, 1);
                 state = 1;
             }
+            else if (state == 1)
+            {
+                device.SetForceFeedback(1, 1);
+                state = 2;
+            }
             else
             {
                 device.SetForceFeedback(1, 0);

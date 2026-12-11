@@ -15,6 +15,7 @@ namespace XOutput.UI.Windows
     public class ControllerSettingsViewModel : ViewModelBase<ControllerSettingsModel>, IDisposable
     {
         private readonly GameController controller;
+        private bool syncingForceFeedbackOptions;
 
         public ControllerSettingsViewModel(ControllerSettingsModel model, GameController controller, bool isAdmin) : base(model)
         {
@@ -23,6 +24,8 @@ namespace XOutput.UI.Windows
             CreateMappingControls();
             CreateXInputControls();
             Model.StartWhenConnected = controller.Mapper.StartWhenConnected;
+            PopulateForceFeedbackModes();
+            PopulateForceFeedbackStrengths();
             Model.ForceFeedbacks.Add(new ComboBoxItem { Content = new TextBlock(new Run("")) });
             var devices = InputDevices.Instance.GetDevices().OfType<DirectDevice>().ToArray();
             var nameCounts = devices.GroupBy(d => d.DisplayName).ToDictionary(g => g.Key, g => g.Count());
@@ -41,6 +44,40 @@ namespace XOutput.UI.Windows
                 {
                     Model.ForceFeedback = item;
                 }
+            }
+            SyncForceFeedbackOptionsFromDevice();
+        }
+
+        private void PopulateForceFeedbackModes()
+        {
+            var modes = new (ForceFeedbackMode Mode, string Label)[]
+            {
+                (ForceFeedbackMode.DualConstant, "Dual Constant"),
+                (ForceFeedbackMode.SingleAxisConstant, "Single-Axis Constant"),
+                (ForceFeedbackMode.PeriodicSine, "Periodic Sine"),
+                (ForceFeedbackMode.PeriodicSquare, "Periodic Square"),
+                (ForceFeedbackMode.CombinedConstant, "Combined Vector"),
+            };
+            foreach (var entry in modes)
+            {
+                Model.ForceFeedbackModes.Add(new ComboBoxItem
+                {
+                    Tag = entry.Mode,
+                    Content = new TextBlock(new Run(entry.Label)),
+                });
+            }
+        }
+
+        private void PopulateForceFeedbackStrengths()
+        {
+            int[] values = { 100, 125, 150, 175, 200 };
+            foreach (int value in values)
+            {
+                Model.ForceFeedbackStrengths.Add(new ComboBoxItem
+                {
+                    Tag = value,
+                    Content = new TextBlock(new Run($"{value}%")),
+                });
             }
         }
 
@@ -71,27 +108,83 @@ namespace XOutput.UI.Windows
                 controller.Mapper.ForceFeedbackDevice = null;
                 controller.ForceFeedbackDevice = null;
             }
+            SyncForceFeedbackOptionsFromDevice();
         }
 
-        public async Task TestForceFeedbackPulseAsync()
+        public void ApplyForceFeedbackOptions()
         {
-            var device = controller.ForceFeedbackDevice;
-            if (device == null && Model.ForceFeedback?.Tag is IInputDevice selected)
+            if (syncingForceFeedbackOptions)
             {
-                device = selected;
+                return;
             }
+            var device = GetSelectedForceFeedbackDevice();
             if (device == null)
             {
                 return;
             }
+            if (Model.ForceFeedbackMode?.Tag is ForceFeedbackMode mode)
+            {
+                device.InputConfiguration.ForceFeedbackMode = mode;
+            }
+            if (Model.ForceFeedbackStrength?.Tag is int strength)
+            {
+                device.InputConfiguration.ForceFeedbackStrength = strength;
+            }
+            device.InputConfiguration.SwapMotors = Model.SwapMotors;
+        }
+
+        private IInputDevice GetSelectedForceFeedbackDevice()
+        {
+            if (Model.ForceFeedback?.Tag is IInputDevice selected)
+            {
+                return selected;
+            }
+            return controller.ForceFeedbackDevice;
+        }
+
+        private void SyncForceFeedbackOptionsFromDevice()
+        {
+            syncingForceFeedbackOptions = true;
+            try
+            {
+                var device = GetSelectedForceFeedbackDevice();
+                var config = device?.InputConfiguration;
+                ForceFeedbackMode mode = config?.ForceFeedbackMode ?? ForceFeedbackMode.DualConstant;
+                int strength = config != null && config.ForceFeedbackStrength > 0 ? config.ForceFeedbackStrength : 100;
+                Model.ForceFeedbackMode = Model.ForceFeedbackModes.FirstOrDefault(i => i.Tag is ForceFeedbackMode m && m == mode)
+                    ?? Model.ForceFeedbackModes.FirstOrDefault();
+                Model.ForceFeedbackStrength = Model.ForceFeedbackStrengths.FirstOrDefault(i => i.Tag is int s && s == strength)
+                    ?? Model.ForceFeedbackStrengths.FirstOrDefault();
+                Model.SwapMotors = config?.SwapMotors ?? false;
+            }
+            finally
+            {
+                syncingForceFeedbackOptions = false;
+            }
+        }
+
+        public async Task TestForceFeedbackPulseAsync()
+        {
+            var device = GetSelectedForceFeedbackDevice();
+            if (device == null)
+            {
+                return;
+            }
+            ApplyForceFeedbackOptions();
             bool prevEnabled = device.InputConfiguration.ForceFeedback;
             device.InputConfiguration.ForceFeedback = true;
             try
             {
                 device.SetForceFeedback(1.0, 0.0);
-                await Task.Delay(500);
+                await Task.Delay(650);
+                device.SetForceFeedback(0.0, 0.0);
+                await Task.Delay(150);
                 device.SetForceFeedback(0.0, 1.0);
-                await Task.Delay(500);
+                await Task.Delay(650);
+                device.SetForceFeedback(0.0, 0.0);
+                await Task.Delay(150);
+                device.SetForceFeedback(1.0, 1.0);
+                await Task.Delay(750);
             }
             finally
             {

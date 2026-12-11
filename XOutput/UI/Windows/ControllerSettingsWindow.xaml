@@ -27,14 +27,27 @@
                         <ItemsControl ItemsSource="{Binding Model.MapperButtonViews}" ItemsPanel="{StaticResource VerticalStackPanel}" Focusable="False"/>
                     </GroupBox>
                     <GroupBox Header="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='ForceFeedback'}">
-                        <Grid Margin="2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox Grid.Column="0" ItemsSource="{Binding Model.ForceFeedbacks}" SelectedItem="{Binding Model.ForceFeedback}" SelectionChanged="ComboBox_SelectionChanged"/>
-                            <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,2" Content="Test Vibration" Click="TestVibrationClick"/>
-                        </Grid>
+                        <StackPanel Margin="2">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox Grid.Column="0" ItemsSource="{Binding Model.ForceFeedbacks}" SelectedItem="{Binding Model.ForceFeedback}" SelectionChanged="ComboBox_SelectionChanged"/>
+                                <Button Grid.Column="1" Margin="6,0,0,0" Padding="10,2" Content="Test Vibration" IsEnabled="{Binding Model.HasForceFeedbackDevice}" Click="TestVibrationClick"/>
+                            </Grid>
+                            <WrapPanel Margin="0,6,0,0" IsEnabled="{Binding Model.HasForceFeedbackDevice}">
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Mode:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox Width="155" ItemsSource="{Binding Model.ForceFeedbackModes}" SelectedItem="{Binding Model.ForceFeedbackMode}" SelectionChanged="ForceFeedbackOptionChanged"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Strength:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                    <ComboBox Width="70" ItemsSource="{Binding Model.ForceFeedbackStrengths}" SelectedItem="{Binding Model.ForceFeedbackStrength}" SelectionChanged="ForceFeedbackOptionChanged"/>
+                                </StackPanel>
+                                <CheckBox Content="Swap Motors" VerticalAlignment="Center" IsChecked="{Binding Model.SwapMotors}" Checked="ForceFeedbackOptionChecked" Unchecked="ForceFeedbackOptionChecked"/>
+                            </WrapPanel>
+                        </StackPanel>
                     </GroupBox>
                     <GroupBox Header="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='OtherSettings'}">
                         <StackPanel>

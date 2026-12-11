@@ -23,7 +23,7 @@ namespace XOutput.UI.Component
         public void Configure()
         {
             new AutoConfigureWindow(new AutoConfigureViewModel(new AutoConfigureModel(), InputDevices.Instance.GetDevices(), controller.Mapper, new XInputTypes[] { Model.XInputType }), false).ShowDialog();
-            SetSelected(GetMapperData());
+            Refresh();
         }
 
         public void Invert()

@@ -495,24 +495,12 @@
                     <PathGeometry Figures="m 216.01065,468.02092 -20.79985,-28.39979 -21.19984,-28.07979 -21.27984,28.07979 -20.71985,28.39979 21.59984,0.08 v 37.51972 h 40.7197 v -37.51972 z" FillRule="NonZero"/>
                 </Path.Data>
             </Path>
-            <Path Name="LYArrowD" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
-                <Path.Visibility>
-                    <MultiBinding Converter="{StaticResource BlinkConverter}" ConverterParameter="LY|back">
-                        <Binding Path="Model.XInputType"/>
-                        <Binding Path="Model.Highlight"/>
-                    </MultiBinding>
-                </Path.Visibility>
+            <Path Name="LYArrowD" Visibility="Collapsed" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
                 <Path.Data>
                     <PathGeometry Figures="m 216.01065,606.97948 -20.79985,28.31979 -21.19984,28.07979 -21.27984,-28.07979 -20.71985,-28.31979 21.59984,-0.16 v -37.51973 h 40.7197 v 37.51973 z" FillRule="NonZero"/>
                 </Path.Data>
             </Path>
-            <Path Name="LXArrowL" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
-                <Path.Visibility>
-                    <MultiBinding Converter="{StaticResource BlinkConverter}" ConverterParameter="LX">
-                        <Binding Path="Model.XInputType"/>
-                        <Binding Path="Model.Highlight"/>
-                    </MultiBinding>
-                </Path.Visibility>
+            <Path Name="LXArrowL" Visibility="Collapsed" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
                 <Path.Data>
                     <PathGeometry Figures="m 98.319413,495.21673 -28.327907,20.72656 -28.091425,21.25781 28.091425,21.25586 28.327907,20.72852 0.122557,-21.64063 h 37.55247 V 516.8554 H 98.44197 Z" FillRule="NonZero"/>
                 </Path.Data>
@@ -553,24 +541,12 @@
                     <PathGeometry Figures="m 519.72242,567.52329 -20.72656,-28.3279 -21.25781,-28.09143 -21.25586,28.09143 -20.72852,28.3279 21.64063,0.12256 v 37.55247 h 40.68945 v -37.55247 z" FillRule="NonZero"/>
                 </Path.Data>
             </Path>
-            <Path Name="RYArrowD" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
-                <Path.Visibility>
-                    <MultiBinding Converter="{StaticResource BlinkConverter}" ConverterParameter="RY|back">
-                        <Binding Path="Model.XInputType"/>
-                        <Binding Path="Model.Highlight"/>
-                    </MultiBinding>
-                </Path.Visibility>
+            <Path Name="RYArrowD" Visibility="Collapsed" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
                 <Path.Data>
                     <PathGeometry Figures="m 519.72242,704.51741 -20.72656,28.3279 -21.25781,28.09143 -21.25586,-28.09143 -20.72852,-28.3279 21.64063,-0.12256 v -37.55247 h 40.68945 v 37.55247 z" FillRule="NonZero"/>
                 </Path.Data>
             </Path>
-            <Path Name="RXArrowL" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
-                <Path.Visibility>
-                    <MultiBinding Converter="{StaticResource BlinkConverter}" ConverterParameter="RX">
-                        <Binding Path="Model.XInputType"/>
-                        <Binding Path="Model.Highlight"/>
-                    </MultiBinding>
-                </Path.Visibility>
+            <Path Name="RXArrowL" Visibility="Collapsed" StrokeThickness="6.88211107" Stroke="#FF800000" StrokeMiterLimit="4" Fill="#FFFF0000">
                 <Path.Data>
                     <PathGeometry Figures="m 404.2893,596.59061 -28.32791,20.72656 -28.09142,21.25781 28.09142,21.25586 28.32791,20.72852 0.12256,-21.64063 h 37.55246 v -40.68945 h -37.55246 z" FillRule="NonZero"/>
                 </Path.Data>

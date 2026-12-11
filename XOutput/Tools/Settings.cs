@@ -116,6 +116,9 @@ namespace XOutput.Tools
             }
             InputConfig saved = Input[id];
             initialValue.ForceFeedback = saved.ForceFeedback;
+            initialValue.ForceFeedbackMode = saved.ForceFeedbackMode;
+            initialValue.SwapMotors = saved.SwapMotors;
+            initialValue.ForceFeedbackStrength = saved.ForceFeedbackStrength > 0 ? saved.ForceFeedbackStrength : 100;
             Input[id] = initialValue;
             return initialValue;
         }

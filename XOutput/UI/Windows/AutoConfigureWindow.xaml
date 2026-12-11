@@ -17,6 +17,7 @@
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="*"/>
@@ -28,7 +29,12 @@
         <ProgressBar Visibility="{Binding Model.TimerVisibility}" Minimum="0" Value="{Binding Model.TimerValue}" Maximum="{Binding Model.TimerMaxValue}" Grid.ColumnSpan="2"
                      Width="200" Margin="5 0 0 0"/>
 
-        <StackPanel VerticalAlignment="Center" Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Visibility="{Binding Model.DirectionHintVisibility}"
+                Background="#FFF4E5" BorderBrush="#D97706" BorderThickness="1" CornerRadius="3" Margin="4 4 4 2" Padding="8 4">
+            <TextBlock Text="{Binding Model.DirectionHint}" FontWeight="SemiBold" Foreground="#92400E" HorizontalAlignment="Center"/>
+        </Border>
+
+        <StackPanel VerticalAlignment="Center" Grid.Row="2" Grid.Column="0" Orientation="Horizontal">
             <Label Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='WaitingForInputFor'}" Margin="0 0 -5 0"/>
             <Label>
                 <Label.Content>
@@ -39,7 +45,7 @@
                 </Label.Content>
             </Label>
         </StackPanel>
-        <Label VerticalAlignment="Center" Grid.Row="1" Grid.Column="1">
+        <Label VerticalAlignment="Center" Grid.Row="2" Grid.Column="1">
             <Label.Content>
                 <MultiBinding Converter="{StaticResource DynamicLanguageConverter}">
                     <Binding Path="LanguageModel.Data" />
@@ -47,31 +53,31 @@
                 </MultiBinding>
             </Label.Content>
         </Label>
-        <Label VerticalAlignment="Center" Grid.Row="2" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='MinimumValue'}"/>
-        <Label VerticalAlignment="Center" Grid.Row="2" Grid.Column="1" Content="{Binding Model.MinValue}"/>
-        <Label VerticalAlignment="Center" Grid.Row="3" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='MaximumValue'}"/>
-        <Label VerticalAlignment="Center" Grid.Row="3" Grid.Column="1" Content="{Binding Model.MaxValue}"/>
-        <Label VerticalAlignment="Center" Grid.Row="4" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='SelectedValue'}"/>
-        <Label VerticalAlignment="Center" Grid.Row="4" Grid.Column="1" Content="{Binding Model.MaxType}"/>
-        <Label VerticalAlignment="Center" Grid.Row="5" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='SelectedDevice'}"/>
-        <Label VerticalAlignment="Center" Grid.Row="5" Grid.Column="1" Content="{Binding Model.MaxType.InputDevice.DisplayName}"/>
-        <Grid Grid.Row="6" Grid.ColumnSpan="2" Visibility="{Binding Model.ButtonsVisibility}">
+        <Label VerticalAlignment="Center" Grid.Row="3" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='MinimumValue'}"/>
+        <Label VerticalAlignment="Center" Grid.Row="3" Grid.Column="1" Content="{Binding Model.MinValue}"/>
+        <Label VerticalAlignment="Center" Grid.Row="4" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='MaximumValue'}"/>
+        <Label VerticalAlignment="Center" Grid.Row="4" Grid.Column="1" Content="{Binding Model.MaxValue}"/>
+        <Label VerticalAlignment="Center" Grid.Row="5" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='SelectedValue'}"/>
+        <Label VerticalAlignment="Center" Grid.Row="5" Grid.Column="1" Content="{Binding Model.MaxType}"/>
+        <Label VerticalAlignment="Center" Grid.Row="6" Grid.Column="0" Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='SelectedDevice'}"/>
+        <Label VerticalAlignment="Center" Grid.Row="6" Grid.Column="1" Content="{Binding Model.MaxType.InputDevice.DisplayName}"/>
+        <Grid Grid.Row="7" Grid.ColumnSpan="2" Visibility="{Binding Model.ButtonsVisibility}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Button Margin="5 0" Padding="10" Grid.Row="3" Grid.Column="1" Click="DisableClick" Name="DisableButton"
+            <Button Margin="5 0" Padding="10" Grid.Column="1" Click="DisableClick" Name="DisableButton"
                 Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='Disable'}"/>
-            <Button Margin="5 0" Padding="10" Grid.Row="3" Grid.Column="2" Click="SaveClick" Name="SaveButton"
+            <Button Margin="5 0" Padding="10" Grid.Column="2" Click="SaveClick" Name="SaveButton"
                 IsEnabled="{Binding Model.MaxType, Converter={StaticResource NotNullToBoolConverter}}"
                 Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='Save'}"/>
-            <Button Margin="5 0" Padding="10" Grid.Row="3" Grid.Column="3" Click="CancelClick"
+            <Button Margin="5 0" Padding="10" Grid.Column="3" Click="CancelClick"
                 Content="{Binding LanguageModel.Data, Converter={StaticResource LanguageConverter}, ConverterParameter='Cancel'}" />
         </Grid>
 
-        <Components:XBox Grid.Row="7" Grid.ColumnSpan="2" 
+        <Components:XBox Grid.Row="8" Grid.ColumnSpan="2" 
                          XInputType="{Binding DataContext.Model.XInput, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}}" 
                          Highlight="{Binding DataContext.Model.Highlight, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}}"/>
 

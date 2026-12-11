@@ -60,6 +60,16 @@ namespace XOutput.UI.Windows
             viewModel.SetForceFeedback();
         }
 
+        private void ForceFeedbackOptionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            viewModel.ApplyForceFeedbackOptions();
+        }
+
+        private void ForceFeedbackOptionChecked(object sender, RoutedEventArgs e)
+        {
+            viewModel.ApplyForceFeedbackOptions();
+        }
+
         private async void TestVibrationClick(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn)

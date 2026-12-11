@@ -23,6 +23,12 @@ namespace XOutput.UI.Windows
         private readonly ObservableCollection<ComboBoxItem> forceFeedbacks = new ObservableCollection<ComboBoxItem>();
         public ObservableCollection<ComboBoxItem> ForceFeedbacks => forceFeedbacks;
 
+        private readonly ObservableCollection<ComboBoxItem> forceFeedbackModes = new ObservableCollection<ComboBoxItem>();
+        public ObservableCollection<ComboBoxItem> ForceFeedbackModes => forceFeedbackModes;
+
+        private readonly ObservableCollection<ComboBoxItem> forceFeedbackStrengths = new ObservableCollection<ComboBoxItem>();
+        public ObservableCollection<ComboBoxItem> ForceFeedbackStrengths => forceFeedbackStrengths;
+
         private ComboBoxItem forceFeedback;
         public ComboBoxItem ForceFeedback
         {
@@ -33,6 +39,51 @@ namespace XOutput.UI.Windows
                 {
                     forceFeedback = value;
                     OnPropertyChanged(nameof(ForceFeedback));
+                    OnPropertyChanged(nameof(HasForceFeedbackDevice));
+                }
+            }
+        }
+
+        public bool HasForceFeedbackDevice => forceFeedback?.Tag != null;
+
+        private ComboBoxItem forceFeedbackMode;
+        public ComboBoxItem ForceFeedbackMode
+        {
+            get => forceFeedbackMode;
+            set
+            {
+                if (forceFeedbackMode != value)
+                {
+                    forceFeedbackMode = value;
+                    OnPropertyChanged(nameof(ForceFeedbackMode));
+                }
+            }
+        }
+
+        private ComboBoxItem forceFeedbackStrength;
+        public ComboBoxItem ForceFeedbackStrength
+        {
+            get => forceFeedbackStrength;
+            set
+            {
+                if (forceFeedbackStrength != value)
+                {
+                    forceFeedbackStrength = value;
+                    OnPropertyChanged(nameof(ForceFeedbackStrength));
+                }
+            }
+        }
+
+        private bool swapMotors;
+        public bool SwapMotors
+        {
+            get => swapMotors;
+            set
+            {
+                if (swapMotors != value)
+                {
+                    swapMotors = value;
+                    OnPropertyChanged(nameof(SwapMotors));
                 }
             }
         }

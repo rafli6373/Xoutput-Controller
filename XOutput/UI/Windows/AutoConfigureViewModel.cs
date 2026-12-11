@@ -18,6 +18,7 @@ namespace XOutput.UI.Windows
         private const int ShortAxisWaitTime = 3000;
         private const int ShortWaitTime = 1000;
         private const int BlinkTime = 500;
+        private const double AxisPolarityThreshold = 0.35;
         private readonly Dictionary<InputSource, double> referenceValues = new Dictionary<InputSource, double>();
         private readonly DispatcherTimer timer = new DispatcherTimer();
         private readonly IEnumerable<IInputDevice> inputDevices;
@@ -63,7 +64,27 @@ namespace XOutput.UI.Windows
                 inputDevice.InputChanged += ReadValues;
             }
             Model.XInput = xInputType;
+            Model.DirectionHint = GetDirectionHint(xInputType);
             SetTime(false);
+        }
+
+        public static (double minPercent, double maxPercent) DetectAxisRange(double reference, double deflected)
+        {
+            return deflected < reference ? (100, 0) : (0, 100);
+        }
+
+        public static string GetDirectionHint(XInputTypes type)
+        {
+            return type switch
+            {
+                XInputTypes.LX => "Move Left Stick RIGHT",
+                XInputTypes.LY => "Move Left Stick UP",
+                XInputTypes.RX => "Move Right Stick RIGHT",
+                XInputTypes.RY => "Move Right Stick UP",
+                XInputTypes.L2 => "Press Left Trigger fully",
+                XInputTypes.R2 => "Press Right Trigger fully",
+                _ => string.Empty,
+            };
         }
 
         protected void ReadReferenceValues()
@@ -184,6 +205,7 @@ namespace XOutput.UI.Windows
             {
                 xInputType = valuesToRead[index + 1];
                 Model.XInput = xInputType;
+                Model.DirectionHint = GetDirectionHint(xInputType);
                 return true;
             }
             return false;
@@ -191,19 +213,26 @@ namespace XOutput.UI.Windows
 
         private void CalculateValues()
         {
+            double current = Model.MaxType.InputDevice.Get(Model.MaxType);
+
             if (xInputType.IsAxis() && InputSourceTypes.Axis.HasFlag(Model.MaxType.Type))
             {
-                // Keep full 0..100 analog range so resting at 0.50 never traps the stick in a corner
-                if (!Helper.DoubleEquals(0, Model.MinValue) || !Helper.DoubleEquals(100, Model.MaxValue))
+                if (!referenceValues.TryGetValue(Model.MaxType, out double reference))
                 {
-                    Model.MinValue = 0;
-                    Model.MaxValue = 100;
-                    SetTime(true);
+                    reference = 0.5;
+                }
+                if (Math.Abs(current - reference) > AxisPolarityThreshold)
+                {
+                    var (minPct, maxPct) = DetectAxisRange(reference, current);
+                    if (!Helper.DoubleEquals(minPct, Model.MinValue) || !Helper.DoubleEquals(maxPct, Model.MaxValue))
+                    {
+                        Model.MinValue = minPct;
+                        Model.MaxValue = maxPct;
+                        SetTime(true);
+                    }
                 }
                 return;
             }
-
-            double current = Model.MaxType.InputDevice.Get(Model.MaxType);
 
             double min = Math.Min(current, Model.MinValue / 100);
             double minValue = Math.Round(min * 100);
@@ -221,16 +250,20 @@ namespace XOutput.UI.Windows
 
         private void CalculateStartValues()
         {
+            double current = Model.MaxType.InputDevice.Get(Model.MaxType);
+            if (!referenceValues.TryGetValue(Model.MaxType, out double reference))
+            {
+                reference = InputSourceTypes.Axis.HasFlag(Model.MaxType.Type) ? 0.5 : 0.0;
+            }
+
             if (xInputType.IsAxis() && InputSourceTypes.Axis.HasFlag(Model.MaxType.Type))
             {
-                Model.MinValue = 0;
-                Model.MaxValue = 100;
+                var (minPct, maxPct) = DetectAxisRange(reference, current);
+                Model.MinValue = minPct;
+                Model.MaxValue = maxPct;
                 SetTime(true);
                 return;
             }
-
-            double current = Model.MaxType.InputDevice.Get(Model.MaxType);
-            referenceValues.TryGetValue(Model.MaxType, out double reference);
 
             double min = Math.Min(current, reference);
             Model.MinValue = Math.Round(min * 100);

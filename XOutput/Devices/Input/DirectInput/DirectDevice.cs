@@ -71,10 +71,10 @@ namespace XOutput.Devices.Input.DirectInput
         private readonly Joystick joystick;
         private readonly DirectInputSource[] sources;
         private readonly DeviceState state;
-        private readonly EffectInfo force;
         private readonly List<DirectDeviceForceFeedback> actuators = new List<DirectDeviceForceFeedback>();
         private readonly InputConfig inputConfig;
         private readonly object joystickLock = new object();
+        private readonly bool isSwappedZRz;
         private bool connected = false;
         private readonly Thread inputRefresher;
         private bool disposed = false;
@@ -84,6 +84,20 @@ namespace XOutput.Devices.Input.DirectInput
         {
             this.deviceInstance = deviceInstance;
             this.joystick = joystick;
+            string detectedHardwareId = null;
+            try
+            {
+                detectedHardwareId = HardwareID;
+            }
+            catch (SharpDXException)
+            {
+            }
+            isSwappedZRz = IsSwappedZRzDevice(deviceInstance.ProductGuid, detectedHardwareId);
+            if (isSwappedZRz)
+            {
+                logger.Info($"Detected Twin USB / VID_0810 Z/Rz right-stick layout for {DisplayName}");
+            }
+
             var buttonObjectInstances = joystick.GetObjects(DeviceObjectTypeFlags.Button)
                 .Where(b => b.Usage > 0)
                 .OrderBy(b => b.ObjectId.InstanceNumber)
@@ -162,10 +176,17 @@ namespace XOutput.Devices.Input.DirectInput
             {
                 try
                 {
+                    try
+                    {
+                        joystick.Properties.ForceFeedbackGain = 10000;
+                    }
+                    catch (SharpDXException)
+                    {
+                        // Some drivers do not allow setting ForceFeedbackGain
+                    }
+
                     var effects = joystick.GetEffects();
-                    var constantForce = effects.FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
-                    force = constantForce ?? effects.FirstOrDefault();
-                    if (force != null)
+                    if (effects != null && effects.Count > 0)
                     {
                         var actuatorAxes = joystick.GetObjects()
                             .Where(doi => doi.ObjectId.Flags.HasFlag(DeviceObjectTypeFlags.ForceFeedbackActuator))
@@ -182,13 +203,13 @@ namespace XOutput.Devices.Input.DirectInput
                         }
                         if (actuatorAxes.Length >= 2)
                         {
-                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, force, actuatorAxes[0], actuatorAxes[1]));
+                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, effects, actuatorAxes[0], actuatorAxes[1]));
                         }
                         else if (actuatorAxes.Length == 1)
                         {
-                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, force, actuatorAxes[0]));
+                            actuators.Add(new DirectDeviceForceFeedback(joystick, joystickLock, effects, actuatorAxes[0]));
                         }
-                        logger.Info($"Force feedback initialized for {DisplayName} ({actuators.Count} actuator group(s), exclusive={exclusiveSet})");
+                        logger.Info($"Force feedback initialized for {DisplayName} ({actuators.Count} actuator group(s), {effects.Count} effect(s), exclusive={exclusiveSet})");
                     }
                 }
                 catch (Exception ffbEx)
@@ -307,7 +328,7 @@ namespace XOutput.Devices.Input.DirectInput
             small = Math.Clamp(small, 0.0, 1.0);
             foreach (var actuator in actuators)
             {
-                actuator.SetForceFeedback(big, small);
+                actuator.SetForceFeedback(big, small, inputConfig.ForceFeedbackMode, inputConfig.SwapMotors, inputConfig.ForceFeedbackStrength);
             }
         }
 
@@ -509,7 +530,7 @@ namespace XOutput.Devices.Input.DirectInput
             else if (instance.ObjectType == ObjectGuid.ZAxis)
             {
                 type = InputSourceTypes.AxisZ;
-                reader = s => s.Z;
+                reader = isSwappedZRz ? (Func<JoystickState, int>)(s => ushort.MaxValue - s.Z) : (s => s.Z);
             }
             else if (instance.ObjectType == ObjectGuid.RxAxis)
             {
@@ -524,7 +545,7 @@ namespace XOutput.Devices.Input.DirectInput
             else if (instance.ObjectType == ObjectGuid.RzAxis)
             {
                 type = InputSourceTypes.AxisZ;
-                reader = s => ushort.MaxValue - s.RotationZ;
+                reader = isSwappedZRz ? (Func<JoystickState, int>)(s => s.RotationZ) : (s => ushort.MaxValue - s.RotationZ);
             }
             else
             {
@@ -534,6 +555,18 @@ namespace XOutput.Devices.Input.DirectInput
 
             string name = instance.Name;
             return new DirectInputSource(this, name, type, instance.Offset, s => Math.Clamp(reader(s) / (double)ushort.MaxValue, 0.0, 1.0));
+        }
+
+        public static bool IsSwappedZRzDevice(Guid productGuid, string hardwareId)
+        {
+            if (!string.IsNullOrEmpty(hardwareId) &&
+                hardwareId.IndexOf("vid_0810", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+            byte[] guidBytes = productGuid.ToByteArray();
+            ushort vid = BitConverter.ToUInt16(guidBytes, 0);
+            return vid == 0x0810;
         }
 
         private DirectInputSource GetSliderSource(DeviceObjectInstance instance, int i)
