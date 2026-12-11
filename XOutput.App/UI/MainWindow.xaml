@@ -51,7 +51,7 @@
                         </TreeViewItem.Header>
                         <TreeViewItem.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Foreground="{StaticResource TextBrush}">
+                                <TextBlock>
                                     <Run Text="{Binding DisplayName, Mode=OneWay}" />
                                 </TextBlock>
                             </DataTemplate>
@@ -63,7 +63,7 @@
                         </TreeViewItem.Header>
                         <TreeViewItem.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Foreground="{StaticResource TextBrush}">
+                                <TextBlock>
                                     <Run Text="{Binding DisplayName, Mode=OneWay}" />
                                 </TextBlock>
                             </DataTemplate>

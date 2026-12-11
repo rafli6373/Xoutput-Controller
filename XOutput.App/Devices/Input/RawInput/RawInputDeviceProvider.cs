@@ -77,6 +77,11 @@ namespace XOutput.App.Devices.Input.RawInput
                     {
                         continue;
                     }
+                    if (!string.IsNullOrEmpty(device.DevicePath) &&
+                        device.DevicePath.IndexOf("vid_045e&pid_028e", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
                     string uniqueId = IdHelper.GetUniqueId(device.DevicePath);
                     instances.Add(uniqueId);
                     if (currentDevices.Any(d => d.UniqueId == uniqueId))

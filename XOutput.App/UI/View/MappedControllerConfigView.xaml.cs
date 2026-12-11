@@ -30,6 +30,14 @@ namespace XOutput.App.UI.View
             viewModel.ApplyAutoMap();
         }
 
+        private void Detect_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement fe && fe.Tag is string slotKey)
+            {
+                viewModel.ToggleDetect(slotKey);
+            }
+        }
+
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             viewModel.SaveMapping();

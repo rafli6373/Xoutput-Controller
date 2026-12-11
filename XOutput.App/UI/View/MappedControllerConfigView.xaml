@@ -6,7 +6,7 @@
       xmlns:local="clr-namespace:XOutput.App.UI.View"
       mc:Ignorable="d"
       d:DataContext="{d:DesignInstance local:MappedControllerConfigViewModel, IsDesignTimeCreatable=False}">
-    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+    <StackPanel MaxWidth="920" HorizontalAlignment="Left">
         <TextBlock Text="CONTROLLER MAPPING" Style="{StaticResource PageKickerStyle}" />
         <DockPanel LastChildFill="False" Margin="0,0,0,12">
             <StackPanel DockPanel.Dock="Left">
@@ -118,19 +118,23 @@
         <Border Style="{StaticResource PanelBorderStyle}">
             <StackPanel>
                 <TextBlock Text="Input Mapping Matrix" Style="{StaticResource SectionTitleStyle}" />
+                <TextBlock Text="Click Detect then press any button or move a stick on your controller, or pick a source manually."
+                           Style="{StaticResource MutedTextStyle}" FontSize="12.5" Margin="0,0,0,10" />
                 <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="155" />
-                        <ColumnDefinition Width="220" />
-                        <ColumnDefinition Width="190" />
-                        <ColumnDefinition Width="75" />
+                        <ColumnDefinition Width="145" />
+                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="215" />
+                        <ColumnDefinition Width="175" />
+                        <ColumnDefinition Width="64" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="Target" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" />
-                    <TextBlock Grid.Column="1" Text="Input Device" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
-                    <TextBlock Grid.Column="2" Text="Hardware Source" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
-                    <TextBlock Grid.Column="3" Text="Invert" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" />
-                    <TextBlock Grid.Column="4" Text="Live" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="1" Text="Assign" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Column="2" Text="Input Device" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
+                    <TextBlock Grid.Column="3" Text="Hardware Source" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" Margin="6,0" />
+                    <TextBlock Grid.Column="4" Text="Invert" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center" />
+                    <TextBlock Grid.Column="5" Text="Live" Foreground="{StaticResource MutedBrush}" FontWeight="Bold" FontSize="12" HorizontalAlignment="Right" />
                 </Grid>
 
                 <ItemsControl ItemsSource="{Binding Model.Slots}">
@@ -139,31 +143,52 @@
                             <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="0,8">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="155" />
-                                        <ColumnDefinition Width="220" />
-                                        <ColumnDefinition Width="190" />
-                                        <ColumnDefinition Width="75" />
+                                        <ColumnDefinition Width="145" />
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="215" />
+                                        <ColumnDefinition Width="175" />
+                                        <ColumnDefinition Width="64" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{Binding DisplayLabel}" VerticalAlignment="Center" FontWeight="SemiBold" />
-                                    <ComboBox Grid.Column="1"
+                                    <Button Grid.Column="1"
+                                            Content="{Binding DetectLabel}"
+                                            Tag="{Binding SlotKey}"
+                                            Click="Detect_Click"
+                                            Padding="8,4"
+                                            MinHeight="30"
+                                            Margin="2,0">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDetecting}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentFgBrush}" />
+                                                        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                                        <Setter Property="FontWeight" Value="Bold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <ComboBox Grid.Column="2"
                                               Margin="6,0"
                                               ItemsSource="{Binding DataContext.Model.AvailableDevices, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                               DisplayMemberPath="Label"
                                               SelectedValuePath="Id"
                                               SelectedValue="{Binding SelectedDeviceId}" />
-                                    <ComboBox Grid.Column="2"
+                                    <ComboBox Grid.Column="3"
                                               Margin="6,0"
                                               ItemsSource="{Binding AvailableSources}"
                                               DisplayMemberPath="Label"
                                               SelectedValuePath="SourceId"
                                               SelectedValue="{Binding SelectedSourceId}" />
-                                    <CheckBox Grid.Column="3"
+                                    <CheckBox Grid.Column="4"
                                               IsChecked="{Binding Inverted}"
                                               HorizontalAlignment="Center"
                                               VerticalAlignment="Center"
                                               ToolTip="Reverse axis direction" />
-                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="6,0,0,0">
+                                    <StackPanel Grid.Column="5" VerticalAlignment="Center" Margin="6,0,0,0">
                                         <TextBlock Text="{Binding FormattedLiveValue}" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource AccentBrush}" FontWeight="Bold" />
                                         <ProgressBar Minimum="0" Maximum="1" Value="{Binding LiveValue, Mode=OneWay}" Height="6" Margin="0,3,0,0" />
                                     </StackPanel>

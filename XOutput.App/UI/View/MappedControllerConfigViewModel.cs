@@ -52,7 +52,13 @@ namespace XOutput.App.UI.View
         private readonly InputDevices mappingInputDevices;
         private readonly Dictionary<string, MappingSlotRowItem> slotRows = new Dictionary<string, MappingSlotRowItem>();
         private readonly DispatcherTimer telemetryTimer;
+        private readonly DispatcherTimer detectTimeoutTimer;
+
         private IMappedController controller;
+        private MappingSlotRowItem detectingRow;
+        private readonly List<(InputDevice Device, InputDeviceInputChanged Handler)> detectSubscriptions = new List<(InputDevice, InputDeviceInputChanged)>();
+        private readonly Dictionary<(string DeviceId, int SourceId), double> detectBaselines = new Dictionary<(string, int), double>();
+        private bool loadingSlots;
         private bool disposed;
 
         public event Action BackRequested;
@@ -72,10 +78,20 @@ namespace XOutput.App.UI.View
                 Interval = TimeSpan.FromMilliseconds(33),
             };
             telemetryTimer.Tick += TelemetryTimer_Tick;
+
+            detectTimeoutTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(5),
+            };
+            detectTimeoutTimer.Tick += (_, __) =>
+            {
+                CancelDetect("No input detected within 5 seconds.");
+            };
         }
 
         public void LoadController(IMappedController targetController)
         {
+            CancelDetect();
             controller = targetController;
             if (controller == null)
             {
@@ -85,7 +101,7 @@ namespace XOutput.App.UI.View
             Model.ControllerName = controller.Name;
             Model.DeviceTypeLabel = controller.DeviceType == DeviceTypes.SonyDualShock4 ? "DualShock 4" : "Xbox 360";
             Model.Active = controller.Device != null;
-            Model.StatusMessage = "";
+            Model.StatusMessage = "Move your sticks or press buttons to test live values. Click Detect on any row to rebind.";
 
             RefreshDeviceOptions();
             LoadSlotsFromController();
@@ -94,27 +110,24 @@ namespace XOutput.App.UI.View
 
         private void RefreshDeviceOptions()
         {
-            var devices = mappingInputDevices.FindAll()
-                .OrderBy(d => d.DeviceApi == InputDeviceApi.DirectInput ? 0 : d.DeviceApi == InputDeviceApi.RawInput ? 1 : 2)
-                .ThenBy(d => d.Name)
-                .ToList();
+            var devices = mappingInputDevices.FindAll();
+            var numbered = DeviceOptionItem.BuildNumberedDeviceOptions(devices);
 
             Model.AvailableDevices.Clear();
             Model.AvailableDevices.Add(new DeviceOptionItem { Id = "", Label = "Unmapped" });
             Model.AutoMapDevices.Clear();
 
-            foreach (var d in devices)
+            foreach (var option in numbered)
             {
-                var option = new DeviceOptionItem { Id = d.Id, Label = $"{d.Name} ({d.DeviceApi})" };
                 Model.AvailableDevices.Add(option);
                 Model.AutoMapDevices.Add(option);
             }
 
             if (string.IsNullOrEmpty(Model.SelectedAutoMapDeviceId) || !devices.Any(d => d.Id == Model.SelectedAutoMapDeviceId))
             {
-                var preferred = devices.FirstOrDefault(d => d.DeviceApi == InputDeviceApi.DirectInput)
-                    ?? devices.FirstOrDefault(d => d.DeviceApi == InputDeviceApi.RawInput)
-                    ?? devices.FirstOrDefault();
+                var preferred = numbered.FirstOrDefault(o => o.Label.Contains("(DirectInput)"))
+                    ?? numbered.FirstOrDefault(o => o.Label.Contains("(RawInput)"))
+                    ?? numbered.FirstOrDefault();
                 Model.SelectedAutoMapDeviceId = preferred?.Id ?? "";
             }
         }
@@ -137,41 +150,160 @@ namespace XOutput.App.UI.View
             {
                 return;
             }
-            var dto = controller.ToMappingDto();
-            Model.Slots.Clear();
-            slotRows.Clear();
+            loadingSlots = true;
+            try
+            {
+                var dto = controller.ToMappingDto();
+                Model.Slots.Clear();
+                slotRows.Clear();
 
-            var orderedKeys = dto.InputMapping.Keys
-                .OrderBy(k =>
+                var orderedKeys = dto.InputMapping.Keys
+                    .OrderBy(k =>
+                    {
+                        int idx = Array.IndexOf(OrderedSlotKeys, k);
+                        return idx < 0 ? 999 : idx;
+                    })
+                    .ToList();
+
+                foreach (var key in orderedKeys)
                 {
-                    int idx = Array.IndexOf(OrderedSlotKeys, k);
-                    return idx < 0 ? 999 : idx;
-                })
+                    var slotDto = dto.InputMapping[key];
+                    var firstMapper = slotDto?.Mappers?.FirstOrDefault();
+                    string devId = firstMapper?.Device ?? "";
+                    if (!string.IsNullOrEmpty(devId) && !Model.AvailableDevices.Any(d => d.Id == devId))
+                    {
+                        Model.AvailableDevices.Add(new DeviceOptionItem { Id = devId, Label = $"{devId} (Offline)" });
+                    }
+
+                    bool isAxis = AxisKeys.Contains(key);
+                    string label = FriendlyLabels.TryGetValue(key, out var friendly) ? friendly : key;
+                    var row = new MappingSlotRowItem(key, label, isAxis, GetSourcesForDevice, OnRowBindingChanged);
+                    bool inverted = firstMapper != null && firstMapper.MinValue > firstMapper.MaxValue;
+                    row.SetBinding(devId, firstMapper?.InputId, inverted, notify: false);
+
+                    slotRows[key] = row;
+                    Model.Slots.Add(row);
+                }
+            }
+            finally
+            {
+                loadingSlots = false;
+            }
+        }
+
+        private void OnRowBindingChanged()
+        {
+            if (loadingSlots || controller == null)
+            {
+                return;
+            }
+            ApplyCurrentRowsToController(persistToDisk: false);
+        }
+
+        public void ToggleDetect(string slotKey)
+        {
+            if (!slotRows.TryGetValue(slotKey, out var row))
+            {
+                return;
+            }
+            if (detectingRow == row)
+            {
+                CancelDetect("Detection cancelled.");
+                return;
+            }
+
+            CancelDetect();
+            detectingRow = row;
+            row.IsDetecting = true;
+            Model.StatusMessage = $"Listening for \"{row.DisplayLabel}\"... Press a button or move a stick on your controller now (5s).";
+
+            detectBaselines.Clear();
+            // Prefer DirectInput devices first so generic USB gamepads bind to DirectInput consistently
+            var devices = mappingInputDevices.FindAll()
+                .OrderBy(d => d.DeviceApi == InputDeviceApi.DirectInput ? 0 : d.DeviceApi == InputDeviceApi.RawInput ? 1 : 2)
                 .ToList();
 
-            foreach (var key in orderedKeys)
+            foreach (var dev in devices)
             {
-                var slotDto = dto.InputMapping[key];
-                var firstMapper = slotDto?.Mappers?.FirstOrDefault();
-                string devId = firstMapper?.Device ?? "";
-                if (!string.IsNullOrEmpty(devId) && !Model.AvailableDevices.Any(d => d.Id == devId))
+                foreach (var src in dev.FindAllSources())
                 {
-                    Model.AvailableDevices.Add(new DeviceOptionItem { Id = devId, Label = $"{devId} (Offline)" });
+                    detectBaselines[(dev.Id, src.Id)] = src.Value;
                 }
+                InputDevice capturedDevice = dev;
+                InputDeviceInputChanged handler = (sender, args) => OnDetectInputChanged(capturedDevice, args);
+                dev.InputChanged += handler;
+                detectSubscriptions.Add((dev, handler));
+            }
+            detectTimeoutTimer.Start();
+        }
 
-                bool isAxis = AxisKeys.Contains(key);
-                string label = FriendlyLabels.TryGetValue(key, out var friendly) ? friendly : key;
-                var row = new MappingSlotRowItem(key, label, isAxis, GetSourcesForDevice);
-                bool inverted = firstMapper != null && firstMapper.MinValue > firstMapper.MaxValue;
-                row.SetInitialBinding(devId, firstMapper?.InputId, inverted);
+        private void OnDetectInputChanged(InputDevice sourceDevice, InputDeviceInputChangedEventArgs args)
+        {
+            if (detectingRow == null || args?.ChangedSources == null)
+            {
+                return;
+            }
 
-                slotRows[key] = row;
-                Model.Slots.Add(row);
+            // Pick the source with the largest movement from baseline
+            InputDeviceSourceWithValue bestSource = null;
+            double bestDelta = 0.25;
+            foreach (var src in args.ChangedSources)
+            {
+                detectBaselines.TryGetValue((sourceDevice.Id, src.Id), out double baseline);
+                double delta = Math.Abs(src.Value - baseline);
+                if (delta >= bestDelta)
+                {
+                    bestDelta = delta;
+                    bestSource = src;
+                }
+            }
+
+            if (bestSource == null)
+            {
+                return;
+            }
+
+            var targetRow = detectingRow;
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher == null)
+            {
+                return;
+            }
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (disposed || detectingRow != targetRow)
+                {
+                    return;
+                }
+                CancelDetect();
+                targetRow.SetBinding(sourceDevice.Id, bestSource.Id, targetRow.Inverted, notify: true);
+                Model.StatusMessage = $"Assigned \"{targetRow.DisplayLabel}\" to {sourceDevice.Name.Trim()} -> {bestSource.Name}. Click Save Mapping when done.";
+            }));
+        }
+
+        public void CancelDetect(string message = null)
+        {
+            detectTimeoutTimer.Stop();
+            foreach (var (dev, handler) in detectSubscriptions)
+            {
+                dev.InputChanged -= handler;
+            }
+            detectSubscriptions.Clear();
+            detectBaselines.Clear();
+            if (detectingRow != null)
+            {
+                detectingRow.IsDetecting = false;
+                detectingRow = null;
+            }
+            if (!string.IsNullOrEmpty(message))
+            {
+                Model.StatusMessage = message;
             }
         }
 
         public void ApplyAutoMap()
         {
+            CancelDetect();
             if (controller == null || string.IsNullOrEmpty(Model.SelectedAutoMapDeviceId))
             {
                 Model.StatusMessage = "Select a connected controller first.";
@@ -181,7 +313,7 @@ namespace XOutput.App.UI.View
             {
                 mappedControllers.AutoMap(controller.Id, Model.SelectedAutoMapDeviceId);
                 LoadSlotsFromController();
-                Model.StatusMessage = "Auto-Map applied. Move both sticks to check direction, then click Save.";
+                Model.StatusMessage = "Auto-Map applied and saved. Move both sticks to verify direction.";
             }
             catch (Exception ex)
             {
@@ -189,45 +321,63 @@ namespace XOutput.App.UI.View
             }
         }
 
+        private void ApplyCurrentRowsToController(bool persistToDisk)
+        {
+            if (controller == null)
+            {
+                return;
+            }
+            var existing = controller.ToMappingDto();
+            var updatedInputs = new Dictionary<string, InputMappingSlotDto>();
+
+            foreach (var row in Model.Slots)
+            {
+                var slot = new InputMappingSlotDto
+                {
+                    CenterPoint = row.IsAxis ? 0.5 : 0.0,
+                    Mappers = new List<InputMapperDto>(),
+                };
+                if (!string.IsNullOrEmpty(row.SelectedDeviceId) && row.SelectedSourceId.HasValue)
+                {
+                    slot.Mappers.Add(new InputMapperDto
+                    {
+                        Device = row.SelectedDeviceId,
+                        InputId = row.SelectedSourceId.Value,
+                        MinValue = row.Inverted ? 1.0 : 0.0,
+                        MaxValue = row.Inverted ? 0.0 : 1.0,
+                    });
+                }
+                updatedInputs[row.SlotKey] = slot;
+            }
+
+            var request = new UpdateMappedControllerMappingRequest
+            {
+                Name = string.IsNullOrWhiteSpace(Model.ControllerName) ? controller.Name : Model.ControllerName.Trim(),
+                InputMapping = updatedInputs,
+                ForceFeedbackMapping = existing.ForceFeedbackMapping,
+            };
+
+            if (persistToDisk)
+            {
+                mappedControllers.UpdateMapping(controller.Id, request);
+            }
+            else
+            {
+                controller.ConfigureFromDto(request, mappingInputDevices.FindAll());
+            }
+        }
+
         public void SaveMapping()
         {
+            CancelDetect();
             if (controller == null)
             {
                 return;
             }
             try
             {
-                var existing = controller.ToMappingDto();
-                var updatedInputs = new Dictionary<string, InputMappingSlotDto>();
-
-                foreach (var row in Model.Slots)
-                {
-                    var slot = new InputMappingSlotDto
-                    {
-                        CenterPoint = row.IsAxis ? 0.5 : 0.0,
-                        Mappers = new List<InputMapperDto>(),
-                    };
-                    if (!string.IsNullOrEmpty(row.SelectedDeviceId) && row.SelectedSourceId.HasValue)
-                    {
-                        slot.Mappers.Add(new InputMapperDto
-                        {
-                            Device = row.SelectedDeviceId,
-                            InputId = row.SelectedSourceId.Value,
-                            MinValue = row.Inverted ? 1.0 : 0.0,
-                            MaxValue = row.Inverted ? 0.0 : 1.0,
-                        });
-                    }
-                    updatedInputs[row.SlotKey] = slot;
-                }
-
-                var request = new UpdateMappedControllerMappingRequest
-                {
-                    Name = string.IsNullOrWhiteSpace(Model.ControllerName) ? controller.Name : Model.ControllerName.Trim(),
-                    InputMapping = updatedInputs,
-                    ForceFeedbackMapping = existing.ForceFeedbackMapping,
-                };
-                mappedControllers.UpdateMapping(controller.Id, request);
-                Model.StatusMessage = "Mapping saved.";
+                ApplyCurrentRowsToController(persistToDisk: true);
+                Model.StatusMessage = "Mapping saved to conf/controllers.json.";
             }
             catch (Exception ex)
             {
@@ -237,6 +387,7 @@ namespace XOutput.App.UI.View
 
         public void ToggleStartStop()
         {
+            CancelDetect();
             if (controller == null)
             {
                 return;
@@ -250,7 +401,7 @@ namespace XOutput.App.UI.View
                 }
                 else
                 {
-                    SaveMapping();
+                    ApplyCurrentRowsToController(persistToDisk: true);
                     mappedControllers.Start(controller);
                     Model.StatusMessage = "Emulation active via ViGEmBus.";
                 }
@@ -264,6 +415,7 @@ namespace XOutput.App.UI.View
 
         public void RequestBack()
         {
+            CancelDetect();
             BackRequested?.Invoke();
         }
 
@@ -312,6 +464,7 @@ namespace XOutput.App.UI.View
                 return;
             }
             disposed = true;
+            CancelDetect();
             telemetryTimer.Stop();
             telemetryTimer.Tick -= TelemetryTimer_Tick;
             mappingInputDevices.DeviceAdded -= OnHardwareChanged;

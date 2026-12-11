@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using XOutput.Common.Input;
 using XOutput.Mapping.Input;
 
 namespace XOutput.App.UI.View
@@ -11,6 +12,38 @@ namespace XOutput.App.UI.View
         public string Id { get; set; }
         public string Label { get; set; }
         public override string ToString() => Label;
+
+        public static List<DeviceOptionItem> BuildNumberedDeviceOptions(IEnumerable<InputDevice> devices)
+        {
+            var ordered = devices
+                .OrderBy(d => d.DeviceApi == InputDeviceApi.DirectInput ? 0 : d.DeviceApi == InputDeviceApi.RawInput ? 1 : 2)
+                .ThenBy(d => (d.Name ?? "").Trim())
+                .ThenBy(d => d.Id)
+                .ToList();
+
+            var counts = ordered
+                .GroupBy(d => ((d.Name ?? "").Trim(), d.DeviceApi))
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var seen = new Dictionary<(string, InputDeviceApi), int>();
+            var result = new List<DeviceOptionItem>();
+            foreach (var d in ordered)
+            {
+                string cleanName = string.IsNullOrWhiteSpace(d.Name) ? d.Id : d.Name.Trim();
+                var key = (cleanName, d.DeviceApi);
+                int total = counts[key];
+                seen.TryGetValue(key, out int idx);
+                idx++;
+                seen[key] = idx;
+                string suffix = total > 1 ? $" #{idx}" : "";
+                result.Add(new DeviceOptionItem
+                {
+                    Id = d.Id,
+                    Label = $"{cleanName}{suffix} ({d.DeviceApi})",
+                });
+            }
+            return result;
+        }
     }
 
     public class SourceOptionItem
@@ -61,6 +94,8 @@ namespace XOutput.App.UI.View
         public bool IsAxis { get; }
 
         private readonly Func<string, IReadOnlyList<SourceOptionItem>> sourceLookup;
+        private readonly Action onBindingChanged;
+        private bool suppressNotify;
 
         private string selectedDeviceId = "";
         public string SelectedDeviceId
@@ -74,6 +109,10 @@ namespace XOutput.App.UI.View
                     selectedDeviceId = next;
                     OnPropertyChanged(nameof(SelectedDeviceId));
                     RefreshAvailableSources(selectFirstIfEmpty: true);
+                    if (!suppressNotify)
+                    {
+                        onBindingChanged?.Invoke();
+                    }
                 }
             }
         }
@@ -90,6 +129,10 @@ namespace XOutput.App.UI.View
                 {
                     selectedSourceId = value;
                     OnPropertyChanged(nameof(SelectedSourceId));
+                    if (!suppressNotify)
+                    {
+                        onBindingChanged?.Invoke();
+                    }
                 }
             }
         }
@@ -104,9 +147,30 @@ namespace XOutput.App.UI.View
                 {
                     inverted = value;
                     OnPropertyChanged(nameof(Inverted));
+                    if (!suppressNotify)
+                    {
+                        onBindingChanged?.Invoke();
+                    }
                 }
             }
         }
+
+        private bool isDetecting;
+        public bool IsDetecting
+        {
+            get => isDetecting;
+            set
+            {
+                if (isDetecting != value)
+                {
+                    isDetecting = value;
+                    OnPropertyChanged(nameof(IsDetecting));
+                    OnPropertyChanged(nameof(DetectLabel));
+                }
+            }
+        }
+
+        public string DetectLabel => IsDetecting ? "Press..." : "Detect";
 
         private double liveValue;
         public double LiveValue
@@ -130,58 +194,83 @@ namespace XOutput.App.UI.View
             string slotKey,
             string displayLabel,
             bool isAxis,
-            Func<string, IReadOnlyList<SourceOptionItem>> sourceLookup)
+            Func<string, IReadOnlyList<SourceOptionItem>> sourceLookup,
+            Action onBindingChanged)
         {
             SlotKey = slotKey;
             DisplayLabel = displayLabel;
             IsAxis = isAxis;
             this.sourceLookup = sourceLookup;
+            this.onBindingChanged = onBindingChanged;
             liveValue = isAxis ? 0.5 : 0.0;
         }
 
-        public void SetInitialBinding(string deviceId, int? sourceId, bool isInverted)
+        public void SetBinding(string deviceId, int? sourceId, bool isInverted, bool notify)
         {
-            selectedDeviceId = deviceId ?? "";
-            inverted = isInverted;
-            OnPropertyChanged(nameof(SelectedDeviceId));
-            OnPropertyChanged(nameof(Inverted));
-            RefreshAvailableSources(selectFirstIfEmpty: false);
-            if (sourceId.HasValue && !AvailableSources.Any(s => s.SourceId == sourceId.Value))
+            suppressNotify = true;
+            try
             {
-                AvailableSources.Add(new SourceOptionItem
+                selectedDeviceId = deviceId ?? "";
+                inverted = isInverted;
+                OnPropertyChanged(nameof(SelectedDeviceId));
+                OnPropertyChanged(nameof(Inverted));
+                RefreshAvailableSources(selectFirstIfEmpty: false);
+                if (sourceId.HasValue && !AvailableSources.Any(s => s.SourceId == sourceId.Value))
                 {
-                    SourceId = sourceId.Value,
-                    Label = $"Source #{sourceId.Value}",
-                });
+                    AvailableSources.Add(new SourceOptionItem
+                    {
+                        SourceId = sourceId.Value,
+                        Label = $"Source #{sourceId.Value}",
+                    });
+                }
+                selectedSourceId = sourceId;
+                OnPropertyChanged(nameof(SelectedSourceId));
             }
-            selectedSourceId = sourceId;
-            OnPropertyChanged(nameof(SelectedSourceId));
+            finally
+            {
+                suppressNotify = false;
+            }
+            if (notify)
+            {
+                onBindingChanged?.Invoke();
+            }
         }
 
         public void RefreshAvailableSources(bool selectFirstIfEmpty)
         {
-            AvailableSources.Clear();
-            if (string.IsNullOrEmpty(selectedDeviceId))
+            bool prevSuppress = suppressNotify;
+            suppressNotify = true;
+            try
             {
-                AvailableSources.Add(new SourceOptionItem { SourceId = null, Label = "None" });
-                SelectedSourceId = null;
-                return;
-            }
+                AvailableSources.Clear();
+                if (string.IsNullOrEmpty(selectedDeviceId))
+                {
+                    AvailableSources.Add(new SourceOptionItem { SourceId = null, Label = "None" });
+                    selectedSourceId = null;
+                    OnPropertyChanged(nameof(SelectedSourceId));
+                    return;
+                }
 
-            var list = sourceLookup(selectedDeviceId);
-            foreach (var item in list)
-            {
-                AvailableSources.Add(item);
-            }
+                var list = sourceLookup(selectedDeviceId);
+                foreach (var item in list)
+                {
+                    AvailableSources.Add(item);
+                }
 
-            if (AvailableSources.Count == 0)
-            {
-                AvailableSources.Add(new SourceOptionItem { SourceId = null, Label = "No sources" });
-                SelectedSourceId = null;
+                if (AvailableSources.Count == 0)
+                {
+                    AvailableSources.Add(new SourceOptionItem { SourceId = null, Label = "No sources" });
+                    selectedSourceId = null;
+                }
+                else if (selectFirstIfEmpty || !AvailableSources.Any(s => s.SourceId == selectedSourceId))
+                {
+                    selectedSourceId = AvailableSources[0].SourceId;
+                }
+                OnPropertyChanged(nameof(SelectedSourceId));
             }
-            else if (selectFirstIfEmpty || !AvailableSources.Any(s => s.SourceId == selectedSourceId))
+            finally
             {
-                SelectedSourceId = AvailableSources[0].SourceId;
+                suppressNotify = prevSuppress;
             }
         }
     }

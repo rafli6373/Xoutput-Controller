@@ -71,7 +71,15 @@ namespace XOutput.App.Devices.Input.DirectInput
                 }
                 catch (Exception)
                 {
-                    logger.Warn($"Failed to set cooperative level to exclusive for {ToString()}");
+                    logger.Warn($"Failed to set cooperative level to exclusive for {ToString()}; falling back to non-exclusive");
+                    try
+                    {
+                        joystick.SetCooperativeLevel(WindowHandleStore.Handle, CooperativeLevel.Background | CooperativeLevel.NonExclusive);
+                    }
+                    catch (Exception fallbackEx)
+                    {
+                        logger.Warn(fallbackEx, $"Failed to set non-exclusive cooperative level for {ToString()}");
+                    }
                 }
                 var effects = joystick.GetEffects();
                 var constantForce = effects.FirstOrDefault(x => x.Guid == EffectGuid.ConstantForce);
@@ -151,6 +159,7 @@ namespace XOutput.App.Devices.Input.DirectInput
             JoystickState state;
             try
             {
+                joystick.Poll();
                 state = joystick.GetCurrentState();
             }
             catch (SharpDXException ex) when (ex.ResultCode == ResultCode.InputLost || ex.ResultCode == ResultCode.NotAcquired)
@@ -158,12 +167,14 @@ namespace XOutput.App.Devices.Input.DirectInput
                 try
                 {
                     joystick.Acquire();
+                    joystick.Poll();
+                    state = joystick.GetCurrentState();
                 }
                 catch (SharpDXException acquireEx)
                 {
                     logger.Debug(acquireEx, $"Failed to re-acquire {DisplayName}");
+                    return;
                 }
-                return;
             }
             catch (SharpDXException ex) when (ex.ResultCode == ResultCode.Unplugged || ex.ResultCode == ResultCode.OtherApplicationHasPriority)
             {

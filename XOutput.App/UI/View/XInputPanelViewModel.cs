@@ -54,20 +54,14 @@ namespace XOutput.App.UI.View
         private void RefreshHardwareList()
         {
             string prevSelected = Model.SelectedHardwareId;
-            var allDevices = mappingInputDevices.FindAll()
-                .OrderBy(d => d.DeviceApi == InputDeviceApi.DirectInput ? 0 : d.DeviceApi == InputDeviceApi.RawInput ? 1 : 2)
-                .ThenBy(d => d.Name)
-                .ToList();
+            var allDevices = mappingInputDevices.FindAll();
+            var numbered = DeviceOptionItem.BuildNumberedDeviceOptions(allDevices);
 
             Model.HardwareDevices.Clear();
             Model.HardwareDevices.Add(new DeviceOptionItem { Id = "", Label = "None (manual mapping)" });
-            foreach (var d in allDevices)
+            foreach (var option in numbered)
             {
-                Model.HardwareDevices.Add(new DeviceOptionItem
-                {
-                    Id = d.Id,
-                    Label = $"{d.Name} ({d.DeviceApi})",
-                });
+                Model.HardwareDevices.Add(option);
             }
 
             if (!string.IsNullOrEmpty(prevSelected) && allDevices.Any(d => d.Id == prevSelected))
@@ -76,8 +70,8 @@ namespace XOutput.App.UI.View
             }
             else
             {
-                var preferred = allDevices.FirstOrDefault(d => d.DeviceApi == InputDeviceApi.DirectInput)
-                    ?? allDevices.FirstOrDefault(d => d.DeviceApi == InputDeviceApi.RawInput);
+                var preferred = numbered.FirstOrDefault(o => o.Label.Contains("(DirectInput)"))
+                    ?? numbered.FirstOrDefault(o => o.Label.Contains("(RawInput)"));
                 Model.SelectedHardwareId = preferred?.Id ?? "";
             }
 
