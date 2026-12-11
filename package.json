@@ -1,0 +1,22 @@
+{
+  "name": "xoutput",
+  "version": "4.0.0",
+  "description": "XOutput",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/csutorasa/XOutput.git"
+  },
+  "homepage": "https://github.com/csutorasa/XOutput#readme",
+  "url": "https://github.com/csutorasa/XOutput/issues",
+  "author": "Ármin Csutorás",
+  "license": "MIT",
+  "scripts": {
+    "prdocution": "pnpm --recursive --workspace-concurrency=1 run build"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": "use-pnpm-instead",
+    "pnpm": ">=8.0.0"
+  }
+}

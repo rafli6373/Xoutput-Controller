@@ -1,0 +1,27 @@
+{
+	"MainMenu": {
+		"General": "General",
+		"WindowsApiKeyboard": "Windows API keyboard",
+		"WindowsApiMouse": "Windows API mouse",
+		"DirectInput": "Direct input",
+		"RawInput": "Raw input",
+		"XInput": "XInput"
+	},
+	"General": {
+		"Title": "General settings",
+		"Language": "Language",
+		"ServerUrl": "Server URL",
+		"AutoConnect": "Connect to server on start",
+		"Connect": "Connect",
+		"InvalidUriConnectionError": "Invalid address",
+		"FailedToConnectToServerError": "Failed to connect to server"
+	},
+	"WindowsApiMouse": {
+		"Title": "Windows API mouse",
+		"Enabled": "Enabled"
+	},
+	"WindowsApiKeyboard": {
+		"Title": "Windows API keyboard",
+		"Enabled": "Enabled"
+	}
+}

@@ -1,0 +1,27 @@
+{
+	"MainMenu": {
+		"General": "Általános",
+		"WindowsApiKeyboard": "Windows API billentyűzet",
+		"WindowsApiMouse": "Windows API egér",
+		"DirectInput": "Direct input",
+		"RawInput": "Raw input",
+		"XInput": "XInput"
+	},
+	"General": {
+		"Title": "Általános beállítások",
+		"Language": "Nyelv",
+		"ServerUrl": "Server címe",
+		"AutoConnect": "Kapcsolódás a szerverhez induláskor",
+		"Connect": "Kapcsolódás",
+		"InvalidUriConnectionError": "Érvénytelen cím",
+		"FailedToConnectToServerError": "Nem sikerült kapcsolódni a szerverhez"
+	},
+	"WindowsApiMouse": {
+		"Title": "Windows API egér",
+		"Enabled": "Engedélyezés"
+	},
+	"WindowsApiKeyboard": {
+		"Title": "Windows API billentyűzet",
+		"Enabled": "Engedélyezés"
+	}
+}

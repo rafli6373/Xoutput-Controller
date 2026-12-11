@@ -1,0 +1,12 @@
+﻿<Application x:Class="XOutput.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:XOutput.App"
+             xmlns:converter="clr-namespace:XOutput.App.UI.Converter"
+             Startup="Application_Startup"
+             Exit="Application_Exit">
+    <Application.Resources>
+        <converter:TranslationConverter x:Key="Translator" />
+        <converter:DynamicTranslationConverter x:Key="DynamicTranslator" />
+    </Application.Resources>
+</Application>
